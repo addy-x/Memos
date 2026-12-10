@@ -432,7 +432,10 @@ class ExplorerLayoutMixin:
             return QIcon()
         is_dark = self.ui_manager.sync_manager.settings.get('app_theme', 'white') == "dark"
         if is_fav:
-            return self.ui_manager.get_theme_icon("star_true.svg", is_dark, override_color=self.FAVORITE_COLOR)
+            settings = self.ui_manager.sync_manager.settings
+            # iOS 흑백은 노란색 대신 글자색 별
+            color = modern_style.app_colors(settings)["ink"] if modern_style.style_of(settings) == "ios_mono" else self.FAVORITE_COLOR
+            return self.ui_manager.get_theme_icon("star_true.svg", is_dark, override_color=color)
         return self.ui_manager.get_theme_icon("star_false.svg", is_dark, override_color="#8E8E93")
 
     def update_icons(self) -> None:
