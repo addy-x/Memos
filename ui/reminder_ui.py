@@ -84,6 +84,7 @@ class TimeInput(QWidget):
         row.addWidget(self.minute)
         row.addStretch(1)
         self.check_24h = QCheckBox("24시간")
+        self.check_24h.setProperty("role", "switch")      # iOS 디자인에서만 스위치 모양 (한 줄짜리 설정)
         self.check_24h.setChecked(use_24h)
         self.check_24h.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.check_24h.setToolTip("켜면 0~23시로, 끄면 오전/오후로 나눠 적습니다")
@@ -328,7 +329,7 @@ class ReminderForm(QWidget):
         colors = modern_style.app_colors(settings)
         pal, dark = modern_style.app_palette(settings)
         ink, accent = colors["ink"], (colors["ink"] if colors["neo"] else pal['accent'])
-        muted = modern_style.rgba(ink, 0.6)
+        muted = modern_style.ios_muted(ink, QColor(ink).lightness() > 128)
 
         def icon_label(name: str, text: str) -> QWidget:
             box = QWidget()
@@ -446,6 +447,7 @@ class ReminderForm(QWidget):
         repeat_row.setContentsMargins(0, 0, 0, 0)
         repeat_row.setSpacing(10)
         self.repeat_check = QCheckBox("반복")
+        self.repeat_check.setProperty("role", "switch")
         self.repeat_check.setChecked(repeating)
         repeat_row.addWidget(self.repeat_check)
         self.repeat = QComboBox()

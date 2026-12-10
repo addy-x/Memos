@@ -195,9 +195,11 @@ class IosExplorerView(QFrame):
         ex = self.ex
         top.addStretch()
         self.btn_pin = self._small("", "항상 위에 고정", ex.toggle_explorer_pin)
+        # 라이트/다크는 앱 안의 설정이라 늘 보이는 버튼 대신 톱니 메뉴 안에 둡니다 (애플 지침: 앱 전용 외관 설정은 앞에 두지 않음)
         self.btn_theme = self._small("", "라이트/다크", ex.toggle_app_theme)
-        self.btn_gear = self._small("", "환경설정", ex.ui_manager.toggle_settings)
-        for b in (self.btn_pin, self.btn_theme, self.btn_gear):
+        self.btn_theme.hide()
+        self.btn_gear = self._small("", "환경설정 · 라이트/다크", self._gear_menu)
+        for b in (self.btn_pin, self.btn_gear):
             top.addWidget(b)
         lay.addLayout(top)
         lay.addSpacing(6)
@@ -376,7 +378,7 @@ class IosExplorerView(QFrame):
         ink = modern_style.app_colors(ex.ui_manager.sync_manager.settings)["ink"]
 
         settings = ex.ui_manager.sync_manager.settings
-        tint = ink if modern_style.app_colors(settings)["neo"] else ("#FFD60A" if modern_style.app_palette(settings)[1] else "#E8A800")
+        tint = ink if modern_style.app_colors(settings)["neo"] else (modern_style.IOS_ICON_YELLOW_DARK if modern_style.app_palette(settings)[1] else modern_style.IOS_ICON_YELLOW)
 
         def add(text: str, count: Any, key: str, indent: int = 0, selectable: bool = True, icon: str = "") -> None:
             item = QListWidgetItem("" if selectable else text)
@@ -401,7 +403,7 @@ class IosExplorerView(QFrame):
             row_l.addWidget(name, 1)
             if count != "":
                 num = QLabel(str(count))
-                num.setStyleSheet(f"color: {modern_style.rgba(ink, 0.45)}; font-size: 9.5pt;")
+                num.setStyleSheet(f"color: {modern_style.ios_muted(ink, modern_style.app_palette(self.ex.ui_manager.sync_manager.settings)[1], faint=True)}; font-size: 9.5pt;")
                 row_l.addWidget(num)
             item.setSizeHint(QSize(0, 34))
             self.nav.addItem(item)
@@ -641,6 +643,16 @@ class IosExplorerView(QFrame):
             self.list.setCurrentItem(item)
             self._memo_menu(m).exec(self.list.viewport().mapToGlobal(pos))
 
+    def _gear_menu(self) -> None:
+        from PyQt6.QtWidgets import QMenu
+        settings = self.ex.ui_manager.sync_manager.settings
+        dark = modern_style.app_palette(settings)[1]
+        menu = QMenu(self)
+        menu.setStyleSheet(modern_style.menu_qss(settings))
+        menu.addAction("환경설정…", self.ex.ui_manager.toggle_settings)
+        menu.addAction("라이트 모드로" if dark else "다크 모드로", self.ex.toggle_app_theme)
+        menu.exec(self.btn_gear.mapToGlobal(self.btn_gear.rect().bottomLeft()))
+
     def _more_menu(self) -> None:
         if self.memo:
             self._memo_menu(self.memo).exec(self.btn_more.mapToGlobal(self.btn_more.rect().bottomLeft()))
@@ -653,7 +665,7 @@ class IosExplorerView(QFrame):
         soft = QColor(ink)
         soft.setAlphaF(0.7)
         soft_name = soft.name(QColor.NameFormat.HexArgb)
-        tint = ink if mono else ("#FFD60A" if dark else "#E8A800")
+        tint = ink if mono else (modern_style.IOS_ICON_YELLOW_DARK if dark else modern_style.IOS_ICON_YELLOW)
         pinned = bool(getattr(self.ex, 'is_pinned', False))
         fav = self.btn_fav.property("fav") is True
         pairs = ((self.btn_pin, "pin_on" if pinned else "pin", ink if pinned else soft_name),
@@ -675,7 +687,7 @@ class IosExplorerView(QFrame):
         c = modern_style.app_colors(settings)
         ink, mono = c["ink"], c["neo"]
         self._apply_icons(dark, ink)
-        muted = modern_style.rgba(ink, 0.55)
+        muted = modern_style.ios_muted(ink, dark)
         side_bg = pal['bg']                              # 사이드바는 창 바탕색, 목록·미리보기는 카드색
         pick = modern_style.rgba(ink, 0.10) if mono else modern_style.rgba(NOTES_YELLOW, 0.28 if not dark else 0.22)
         hover = modern_style.rgba(ink, 0.05)

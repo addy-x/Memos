@@ -125,10 +125,22 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
     def memo_window_get_settings(self) -> Dict[str, Any]:
         return self.ui_manager.sync_manager.settings if getattr(self, 'ui_manager', None) else {}
 
-    def memo_bg_color(self) -> str:
-        """일반 메모의 바탕색."""
+    def stored_bg_color(self) -> str:
+        """메모에 저장된 바탕색 (색 점·색 고르기에 씀)."""
         bg_color = self.memo_data.get('bg_color', '#FFFFFF')
         return '#FFFFFF' if bg_color == 'random' else bg_color
+
+    def memo_bg_color(self) -> str:
+        """화면에 칠하는 바탕색. iOS 디자인 + 다크 모드에서는 밝은 메모 색을 같은 색 계열의 어두운 톤으로 바꿔
+        눈부심을 줄입니다 (노랑 → 어두운 황토). 저장된 색은 바꾸지 않습니다."""
+        color = self.stored_bg_color()
+        try:
+            settings = self.memo_window_get_settings()
+            if modern_style.is_ios(settings) and modern_style.app_palette(settings)[1]:
+                return modern_style.ios_dark_memo_color(color)
+        except Exception:
+            pass
+        return color
 
     def is_dark_bg(self) -> bool:
         """메모 바탕이 어두운지 여부. (글자·아이콘을 밝게 그려야 하는지)"""

@@ -165,7 +165,32 @@ def tint(is_dark: bool, alpha: float) -> str:
 _rgba, _tint = rgba, tint
 
 
+# iOS 디자인의 보조 글자·선택 색. 대비는 실제 색으로 계산한 값입니다 (WCAG AA: 작은 글자 4.5:1, 아이콘 3:1).
+IOS_SELECT = "#005FCC"          # 고른 줄 바탕 (흰 글자 5.98:1)
+IOS_ICON_YELLOW = "#A87B00"     # 라이트 모드 노란 선 아이콘 (흰 바탕 3.82:1)
+IOS_ICON_YELLOW_DARK = "#FFD60A"
+
+
+def ios_muted(text: str, dark: bool, faint: bool = False) -> str:
+    """iOS 보조 글자색. 라이트 0.66(흰 바탕 5.3:1) / 옅은 0.64(4.9:1), 다크 0.55(5.5:1) / 0.48."""
+    if dark:
+        return rgba(text, 0.48 if faint else 0.55)
+    return rgba(text, 0.64 if faint else 0.66)
+
+
+def ios_dark_memo_color(color: str) -> str:
+    """밝은 메모 바탕색의 다크 모드 톤: 같은 색상(hue)에 채도는 낮추고 밝기 13%. (원래 어두운 색은 그대로)"""
+    c = QColor(color)
+    if not c.isValid() or c.lightnessF() < 0.5:
+        return color
+    h, s, _, _ = c.getHslF()
+    out = QColor.fromHslF(max(h, 0.0), min(s, 0.38), 0.13)
+    return out.name()
+
+
 def _muted(is_dark: bool) -> str:
+    if _current_style in ("ios", "ios_mono") and not is_dark:
+        return "rgba(60, 60, 67, 0.78)"                  # 흰 바탕 5.6:1 (기본 0.6 은 3.4:1 로 기준 미달)
     return "rgba(235, 235, 245, 0.55)" if is_dark else "rgba(60, 60, 67, 0.6)"
 
 
@@ -272,7 +297,7 @@ def popup_qss(settings: Dict[str, Any]) -> str:
     # iOS: 고른 결과는 강조색(흑백은 글자색)을 꽉 채운 둥근 줄, 검색 칸은 테두리 없이 크게 (Spotlight 처럼)
     ios_items = (f"QWidget#ReminderPopup QPushButton {{ border-radius: 12px; padding: 7px 10px; }} "
                  f"QListWidget::item {{ border-left: none; border-radius: 10px; padding: 0; }} "
-                 f"QListWidget::item:selected {{ border-left: none; background: {on_bg}; }} "
+                 f"QListWidget::item:selected {{ border-left: none; background: {on_bg if is_ink(settings) else IOS_SELECT}; }} "
                  f"QWidget#QuickSearch QLineEdit {{ border: none; border-bottom: 1px solid {pal['border']}; border-radius: 0; "
                  f"background: transparent; font-size: 14pt; padding: 8px 4px 12px 4px; }} "
                  f"QWidget#QuickSearch {{ background: transparent; border: none; }}"
@@ -431,9 +456,9 @@ def _ios_form_qss(pal: Dict[str, Any], is_dark: bool, on_bg: str, on_text: str) 
     """iOS: 체크박스는 스위치, 빠른 선택은 알약, 요일은 원, 묶음은 옅은 카드, 확인 버튼은 큰 알약."""
     fill = _rgba(pal['text'], 0.07)
     return f"""
-        QCheckBox::indicator {{ width: 51px; height: 31px; border: none; background: transparent; outline: none;
+        QCheckBox[role="switch"]::indicator {{ width: 51px; height: 31px; border: none; background: transparent; outline: none;
             image: url({_switch_icon(False, on_bg, is_dark)}); }}
-        QCheckBox::indicator:checked {{ border: none; background: transparent; outline: none;
+        QCheckBox[role="switch"]::indicator:checked {{ border: none; background: transparent; outline: none;
             image: url({_switch_icon(True, on_bg, is_dark, on_text)}); }}
         QPushButton[role="quick"] {{ border: none; background: {fill}; border-radius: 15px; padding: 7px 10px; font-weight: 600; }}
         QPushButton[role="quick"]:hover {{ background: {_rgba(pal['text'], 0.13)}; }}

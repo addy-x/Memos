@@ -69,7 +69,9 @@ class _IosRow(QWidget):
     def set_selected(self, on: bool) -> None:
         pal, m = self.pal, self.memo
         text = pal['highlight_text'] if on and not self.mono else (pal['bg'] if on else pal['text'])
-        muted = modern_style.rgba(text, 0.72 if on else 0.55)
+        dark = QColor(pal['bg']).lightness() < 128
+        # 고른 줄(진한 파랑) 위에서는 보조 글자도 거의 흰색으로 (0.72 는 2.8:1 로 기준 미달이었음)
+        muted = modern_style.rgba(text, 0.88) if on else modern_style.ios_muted(text, dark)
         kind = self._kind()
         if self.mono:
             tile_bg, tile_ink = (modern_style.rgba(text, 0.18), text)
@@ -113,7 +115,7 @@ class _IosActionRow(QWidget):
     def set_selected(self, on: bool) -> None:
         pal = self.pal
         text = pal['highlight_text'] if on and not self.mono else (pal['bg'] if on else pal['text'])
-        ink = text if (on or self.mono) else ("#FFD60A" if QColor(pal['bg']).lightness() < 128 else "#E8A800")
+        ink = text if (on or self.mono) else (modern_style.IOS_ICON_YELLOW_DARK if QColor(pal['bg']).lightness() < 128 else modern_style.IOS_ICON_YELLOW)
         self.tile.setPixmap(ios_icons.pixmap("new", ink, 18))
         self.tile.setStyleSheet(f"background: {modern_style.rgba(text, 0.10)}; border-radius: 8px;")
         q = html.escape(self.query.strip())
@@ -123,7 +125,8 @@ class _IosActionRow(QWidget):
 
 def _section_label(text: str, pal: Dict[str, str]) -> QLabel:
     label = QLabel(text)
-    label.setStyleSheet(f"color: {modern_style.rgba(pal['text'], 0.50)}; font-size: 8.5pt; font-weight: 600;"
+    dark = QColor(pal['bg']).lightness() < 128
+    label.setStyleSheet(f"color: {modern_style.ios_muted(pal['text'], dark, faint=True)}; font-size: 8.5pt; font-weight: 600;"
                         f" background: transparent; padding: 8px 0 0 10px;")
     return label
 

@@ -106,7 +106,7 @@ class MemoApplyMixin:
         if below:
             pal = self._memo_theme_palette()
             self.lbl_meta.setText(self._meta_text())
-            self.lbl_meta.setStyleSheet(f"color: {modern_style.rgba(pal['text'], 0.55)}; font-size: 8.5pt; "
+            self.lbl_meta.setStyleSheet(f"color: {modern_style.ios_muted(pal['text'], self.is_dark_bg())}; font-size: 8.5pt; "
                                         f"font-family: {modern_style.UI_FONT};")
 
     def _meta_text(self) -> str:
@@ -195,7 +195,7 @@ class MemoApplyMixin:
         """iOS 접은 메모: 왼쪽에 메모 색 점, 펼치기 버튼은 ⌄."""
         self.lbl_dot.setVisible(capsule)
         if capsule:
-            c = QColor(self.memo_bg_color())
+            c = QColor(self.stored_bg_color())
             h, s, v, _ = c.getHsvF()
             dot = QColor.fromHsvF(max(h, 0.0), 0.75 if s > 0.05 else 0.0, 0.85 if s > 0.05 else 0.55)
             self.lbl_dot.setStyleSheet(f"color: {dot.name()}; font-size: 10pt; background: transparent;")
