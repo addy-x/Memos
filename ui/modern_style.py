@@ -196,11 +196,13 @@ def _check_icon(color: str = "#FFFFFF") -> str:
     return _icon_file(f"check_{QColor(color).name()[1:]}", 36, draw)
 
 
-def _switch_icon(on: bool, accent: str, is_dark: bool) -> str:
-    """iOS 켜고 끄는 스위치(체크박스 대신). 켜짐: 강조색 바탕에 오른쪽 흰 원 / 꺼짐: 회색 바탕에 왼쪽 흰 원."""
+def _switch_icon(on: bool, accent: str, is_dark: bool, knob_color: str = "#FFFFFF") -> str:
+    """iOS 켜고 끄는 스위치(체크박스 대신). 켜짐: 강조색 바탕에 오른쪽 원 / 꺼짐: 회색 바탕에 왼쪽 흰 원.
+    흑백 다크처럼 강조색이 흰색이면 켜진 원은 knob_color(강조색 위 글자색)로 그려 보이게 합니다."""
     w, h = 102, 62                                       # 2배로 그려 51×31 로 보임
     track = QColor(accent) if on else (QColor(120, 120, 128, 92) if is_dark else QColor(120, 120, 128, 40))
-    path = Path(tempfile.gettempdir()) / "memoit_ui" / f"switch_{int(on)}_{track.name(QColor.NameFormat.HexArgb)[1:]}.png"
+    knob_fill = QColor(knob_color) if on else QColor("#FFFFFF")
+    path = Path(tempfile.gettempdir()) / "memoit_ui" / f"switch_{int(on)}_{track.name(QColor.NameFormat.HexArgb)[1:]}_{knob_fill.name()[1:]}.png"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         pix = QPixmap(w, h)
@@ -214,7 +216,7 @@ def _switch_icon(on: bool, accent: str, is_dark: bool) -> str:
         knob = h - 8
         x = w - knob - 4 if on else 4
         painter.drawEllipse(QRectF(x, 5, knob, knob))
-        painter.setBrush(QColor("#FFFFFF"))
+        painter.setBrush(knob_fill)
         painter.drawEllipse(QRectF(x, 4, knob, knob))
         painter.end()
         pix.save(str(path))
@@ -431,7 +433,7 @@ def _ios_form_qss(pal: Dict[str, Any], is_dark: bool, on_bg: str, on_text: str) 
         QCheckBox::indicator {{ width: 51px; height: 31px; border: none; background: transparent; outline: none;
             image: url({_switch_icon(False, on_bg, is_dark)}); }}
         QCheckBox::indicator:checked {{ border: none; background: transparent; outline: none;
-            image: url({_switch_icon(True, on_bg, is_dark)}); }}
+            image: url({_switch_icon(True, on_bg, is_dark, on_text)}); }}
         QPushButton[role="quick"] {{ border: none; background: {fill}; border-radius: 15px; padding: 7px 10px; font-weight: 600; }}
         QPushButton[role="quick"]:hover {{ background: {_rgba(pal['text'], 0.13)}; }}
         QPushButton[role="pick"] {{ border: none; background: {fill}; border-radius: 17px; padding: 0; min-width: 34px;

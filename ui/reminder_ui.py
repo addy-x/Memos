@@ -178,10 +178,9 @@ class RoundCalendar(QCalendarWidget):
         head.setForeground(muted)
         head.setBackground(self.back)
         self.setHeaderTextFormat(head)
-        plain = QTextCharFormat()
-        plain.setForeground(self.ink)
-        for day in (Qt.DayOfWeek.Saturday, Qt.DayOfWeek.Sunday):     # 주말도 같은 색 (시안처럼)
-            self.setWeekdayTextFormat(day, plain)
+        # 날짜 칸은 paintCell 이 그리므로 요일 서식은 위 요일 글자에만 쓰입니다. 주말도 다른 요일과 같은 흐린 색으로.
+        for day in (Qt.DayOfWeek.Saturday, Qt.DayOfWeek.Sunday):
+            self.setWeekdayTextFormat(day, head)
         self.setMinimumHeight(250)
         nav = self.findChild(QWidget, "qt_calendar_navigationbar")
         if nav is not None:
@@ -191,14 +190,28 @@ class RoundCalendar(QCalendarWidget):
             if btn is not None:
                 btn.setIcon(ios_icons.icon(icon, accent, 18))
                 btn.setIconSize(QSize(18, 18))
-        for name in ("qt_calendar_monthbutton", "qt_calendar_yearbutton"):
-            btn = self.findChild(QToolButton, name)
-            if btn is not None:
-                btn.setStyleSheet(f"color: {self.ink.name()}; font-weight: 800; font-size: 11pt; background: transparent; border: none;")
+        # 위 줄 제목: Qt 기본은 '12월 2026' 이라 숨기고 '2026년 12월' 글자를 같은 자리에 둡니다.
+        from PyQt6.QtWidgets import QLabel
+        self.page_title = QLabel()
+        self.page_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.page_title.setStyleSheet(f"color: {self.ink.name()}; font-weight: 800; font-size: 11pt; background: transparent;")
+        month_btn = self.findChild(QToolButton, "qt_calendar_monthbutton")
+        nav_layout = nav.layout() if nav is not None else None
+        if month_btn is not None and nav_layout is not None:
+            nav_layout.insertWidget(nav_layout.indexOf(month_btn), self.page_title)
+            for name in ("qt_calendar_monthbutton", "qt_calendar_yearbutton"):
+                btn = self.findChild(QToolButton, name)
+                if btn is not None:
+                    btn.hide()
+        self.currentPageChanged.connect(self._show_page)
+        self._show_page(self.yearShown(), self.monthShown())
         view = self.findChild(QWidget, "qt_calendar_calendarview")
         if view is not None:
             view.setStyleSheet(f"background: {self.back.name()}; selection-background-color: {self.back.name()};"
                                f" outline: none; border: none;")
+
+    def _show_page(self, year: int, month: int) -> None:
+        self.page_title.setText(f"{year}년 {month}월")
 
     def paintCell(self, painter: Any, rect: Any, date: Any) -> None:
         painter.save()
