@@ -109,6 +109,13 @@ class IosQuickSearchTest(support.UiTestCase):
         self.assertEqual(len(new), 1)
         self.assertEqual(new[0].memo_data["title"], "tag1")
 
+    def test_new_memo_button_still_works(self) -> None:
+        """버튼에 바로 연결된 '새 메모'는 Qt 가 False 를 넘겨도 평소 제목으로 만들어집니다."""
+        before = set(self.ui.memo_windows)
+        self.ui.create_empty_memo(False)
+        new = [self.ui.memo_windows[k] for k in set(self.ui.memo_windows) - before]
+        self.assertTrue(new[0].memo_data["title"].startswith("새 메모"))
+
     def test_no_quick_action_without_a_query(self) -> None:
         self.assertNotIn("__new_memo__", [self.qs.results.item(i).data(Qt.ItemDataRole.UserRole)
                                           for i in range(self.qs.results.count())])

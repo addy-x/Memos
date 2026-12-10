@@ -745,7 +745,8 @@ class UIManager:
 
     def create_empty_memo(self, title: str = "") -> None:
         """새 메모를 만듭니다. title 을 주면 그 제목으로 (빠른 검색의 '이 제목으로 새 메모')."""
-        self._create_blank_memo(is_code=False, title=title)
+        # 버튼·메뉴에 바로 연결되면 Qt 가 눌림 상태(False)를 넘기므로, 글자일 때만 제목으로 씁니다.
+        self._create_blank_memo(is_code=False, title=title if isinstance(title, str) else "")
 
     def create_code_memo(self) -> None:
         self._create_blank_memo(is_code=True)
