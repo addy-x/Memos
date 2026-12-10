@@ -182,8 +182,12 @@ class ColorSourceTest(support.UiTestCase):
         self.assertEqual((neo_dark["dark"], neo_dark["strong"], neo_dark["on_strong"]), (True, neo_dark["ink"], "#1C1C1E"))
         self.assertNotEqual(neo_dark["field"], neo_light["field"])
         self.assertEqual(modern_style.check_colors(neo_dark),
-                         {"ink": neo_dark["ink"], "fill": neo_dark["ink"], "tick": "#1C1C1E", "dark": True})
+                         {"ink": neo_dark["ink"], "fill": neo_dark["ink"], "tick": "#1C1C1E", "dark": True, "round": False})
         self.assertEqual(modern_style.check_colors(light)["fill"], light["accent"])
+        ios_mono = self.colors_of("memo-0000", "ios_mono", "#FEF9C3")             # iOS 흑백: 둥근 체크, 글자색으로 채움
+        self.assertEqual((ios_mono["neo"], ios_mono["strong"]), (True, ios_mono["ink"]))
+        self.assertTrue(modern_style.check_colors(ios_mono)["round"])
+        self.assertFalse(modern_style.check_colors(light)["round"])
 
     def test_app_colors_follow_the_app_theme(self) -> None:
         from ui import modern_style

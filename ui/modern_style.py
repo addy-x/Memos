@@ -433,6 +433,7 @@ def memo_colors(w: Any) -> Dict[str, Any]:
         "on_strong": ("#1C1C1E" if dark else "#FFFFFF") if neo else "#FFFFFF",
         "field": "rgba(0,0,0,0.28)" if dark else "rgba(255,255,255,0.78)",
         "edge": rgba(ink, 0.22) if neo else tint(dark, 0.16 if dark else 0.10),
+        "ios": is_ios(w.memo_window_get_settings()),
     }
 
 
@@ -446,13 +447,15 @@ def app_colors(settings: Dict[str, Any]) -> Dict[str, Any]:
         "on_strong": pal['bg'] if neo else "white",
         "field": pal['input'] if dark else pal['bg'],
         "edge": pal['text'] if neo else pal['border'],
+        "ios": is_ios(settings),
     }
 
 
 def check_colors(colors: Dict[str, Any]) -> Dict[str, Any]:
     """체크 상자에 쓸 색. (CheckMarks 가 받는 형식: 테두리·글자색, 채움색, 체크 표시색, 바탕이 어두운지)"""
     tick = "#1C1C1E" if colors["neo"] and colors["dark"] else "#FFFFFF"
-    return {"ink": colors["ink"], "fill": colors["strong"], "tick": tick, "dark": colors["dark"]}
+    return {"ink": colors["ink"], "fill": colors["strong"], "tick": tick, "dark": colors["dark"],
+            "round": bool(colors.get("ios"))}
 
 
 def explorer_rows(ex: Any) -> Iterator[tuple]:

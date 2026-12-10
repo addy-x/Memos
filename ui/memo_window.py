@@ -178,6 +178,7 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
             ink = self._memo_theme_palette()['text']
             self.lbl_progress.setStyleSheet(
                 f"color: {ink}; background: {modern_style.rgba(ink, 0.10)}; padding: 1px 6px; font-size: 8.5pt; "
+                f"border-radius: {modern_style.r(10)}; "
                 f"font-weight: 700; font-family: {modern_style.UI_FONT};")
             self.lbl_progress.setText(text)
             self.lbl_progress.setVisible(bool(text))

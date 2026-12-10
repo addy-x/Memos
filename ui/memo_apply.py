@@ -41,10 +41,30 @@ class MemoApplyMixin:
         """
         pal = self._memo_theme_palette()
         title_color = pal['accent'] if self.memo_data.get('is_code_memo', False) else pal['text']
+        if self.is_ios_look() and not self._is_rolled_up:
+            font_size_pt = round(font_size_pt * 1.25, 1)       # iOS: 메모 맨 위의 큰 제목
         return (
             f"border:none; background:transparent; color:{title_color}; "
             f"font-weight:bold; font-size:{font_size_pt}pt; font-family:{modern_style.UI_FONT};"
         )
+
+    def is_ios_look(self) -> bool:
+        """iOS 디자인(컬러·흑백)인지."""
+        return modern_style.is_ios(self.memo_window_get_settings())
+
+    def apply_style_chrome(self) -> None:
+        """디자인에 따라 제목 줄 버튼과 서식 줄 모양을 바꿉니다.
+        iOS: 닫기·최대화 버튼 대신 ⋯ 버튼(메뉴 안에 닫기·최대화), 서식 줄은 여백을 둔 캡슐."""
+        ios = self.is_ios_look()
+        rolled = self._is_rolled_up
+        self.btn_close.setVisible(not ios)
+        self.btn_max.setVisible(not ios and not rolled)
+        self.btn_more.setVisible(ios)
+        self.fmt_bar.setContentsMargins(*((8, 3, 8, 3) if ios else (0, 4, 0, 0)))
+        if not ios:
+            self.fmt_widget.setStyleSheet("")
+        if not rolled:                                   # 접은 메모의 제목 크기는 접기 쪽에서 정합니다.
+            self.title_edit.setStyleSheet(self._title_color_stylesheet(12.0))
 
     def apply_look(self) -> None:
         """색·고정·테마·설정처럼 모양만 바뀌었을 때 부릅니다. 본문은 다시 채우지 않습니다.
@@ -67,6 +87,7 @@ class MemoApplyMixin:
                 self.memo_data['content'] = self.current_content()
             self._apply_data_internal(refill)
             modern_style.apply_memo(self)
+            self.apply_style_chrome()
             # 화면을 다시 채우는 것은 수정이 아닙니다. 저장을 기다리던 입력이 있었을 때만 '고침' 표시를 유지합니다.
             if refill:
                 self.text_edit.document().setModified(bool(was_modified))
@@ -83,7 +104,7 @@ class MemoApplyMixin:
         self._apply_icons(is_pinned, is_code_memo, is_dark, rolled)
 
         self.btn_min.setToolTip("펼치기 (Ctrl+M)" if rolled else "접기 (Ctrl+M)")
-        self.btn_max.setVisible(not rolled)
+        self.btn_max.setVisible(not rolled and not self.is_ios_look())
         for code_only in (self.btn_format_code, self.btn_code_theme, self.code_lang_box, self.btn_lang_icon):
             code_only.setVisible(is_code_memo and not rolled)
         self.title_edit.setStyleSheet(self._title_color_stylesheet(12.0))

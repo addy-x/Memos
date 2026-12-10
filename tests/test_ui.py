@@ -1039,6 +1039,26 @@ class DesignStyleTest(UiTestCase):
         self.assertEqual(self._sheets(ex, win, w)[:4], modern_sheets)
         self.assertEqual(ex.title_label.styleSheet(), modern_title)
 
+    def test_ios_memo_window_moves_close_into_the_menu(self) -> None:
+        w = self.open_window("memo-0000")
+        self.assertTrue(w.btn_close.isVisibleTo(w) and w.btn_max.isVisibleTo(w))
+        self.assertFalse(w.btn_more.isVisibleTo(w))
+        self.sm.settings["ui_style"] = "ios"
+        w.apply_look()
+        self.assertFalse(w.btn_close.isVisibleTo(w) or w.btn_max.isVisibleTo(w))   # 닫기·최대화는 ⋯ 메뉴와 Esc 로
+        self.assertTrue(w.btn_more.isVisibleTo(w))
+        self.assertIn("FormatBar", w.fmt_widget.styleSheet())                       # 캡슐 서식 줄
+        self.assertIn("font-size:15.0pt", w.title_edit.styleSheet().replace(" ", ""))  # 큰 제목
+        w.toggle_rollup()
+        self.assertFalse(w.btn_max.isVisibleTo(w))
+        w.toggle_rollup()
+        self.assertFalse(w.btn_max.isVisibleTo(w))
+        self.sm.settings["ui_style"] = "modern"
+        w.apply_look()
+        self.assertTrue(w.btn_close.isVisibleTo(w) and w.btn_max.isVisibleTo(w))
+        self.assertFalse(w.btn_more.isVisibleTo(w))
+        self.assertEqual(w.fmt_widget.styleSheet(), "")
+
     def test_ios_rounds_corners_and_mono_uses_ink(self) -> None:
         from ui.themes import DARK_THEMES, LIGHT_THEMES
         ex = self.explorer()

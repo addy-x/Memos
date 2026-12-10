@@ -5,7 +5,7 @@
 """
 from typing import Any, Callable, Dict, Optional
 
-from PyQt6.QtCore import QPoint, QPointF, QRect, Qt
+from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QPainter, QPalette, QPen, QPolygonF, QTextCharFormat, QTextCursor
 from PyQt6.QtWidgets import QTextEdit
 
@@ -94,7 +94,8 @@ class CheckMarks:
         self.editor.setExtraSelections(selections)
 
     def paint(self) -> None:
-        """보이는 줄의 체크 상자를 그립니다. 안 한 일은 빈 네모, 끝낸 일은 채운 네모에 체크 표시와 취소선."""
+        """보이는 줄의 체크 상자를 그립니다. 안 한 일은 빈 네모, 끝낸 일은 채운 네모에 체크 표시와 취소선.
+        (iOS 디자인은 네모 대신 원)"""
         editor = self.editor
         if not self.has_boxes:
             return
@@ -102,6 +103,7 @@ class CheckMarks:
         ink, fill, tick = QColor(colors["ink"]), QColor(colors["fill"]), QColor(colors["tick"])
         outline = QColor(ink)
         outline.setAlphaF(0.72)
+        round_boxes = bool(colors.get("round"))
         strike = self._faded_ink()
         doc_layout = editor.document().documentLayout()
         scroll = QPointF(editor.horizontalScrollBar().value(), editor.verticalScrollBar().value())
@@ -126,8 +128,15 @@ class CheckMarks:
                 # 그 글자 칸을 선택 바탕색으로 덮은 뒤 네모를 그려, 어떤 경우에도 원래 글자가 보이지 않게 합니다.
                 painter.fillRect(self.glyph_cell(block, index), highlight)
             if index >= 0 and text[index] == checklist.CHECKED:
-                painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-                painter.fillRect(rect, fill)
+                if round_boxes:                                   # iOS: 채운 원
+                    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.setBrush(fill)
+                    painter.drawEllipse(QRectF(rect).adjusted(-0.5, -0.5, 0.5, 0.5))
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                else:
+                    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+                    painter.fillRect(rect, fill)
                 # 취소선: 이 줄의 글자(상자 뒤부터)를 가로지르는 선. 줄이 넘어가면 넘어간 줄마다 긋습니다.
                 origin = doc_layout.blockBoundingRect(block).topLeft() - scroll
                 layout = block.layout()
@@ -147,6 +156,11 @@ class CheckMarks:
                 x, y, side = rect.left(), rect.top(), rect.width()
                 painter.drawPolyline(QPolygonF([QPointF(x + side * 0.24, y + side * 0.53), QPointF(x + side * 0.43, y + side * 0.72),
                                                 QPointF(x + side * 0.78, y + side * 0.30)]))
+            elif index >= 0 and round_boxes:                      # iOS: 빈 원
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                painter.setPen(QPen(box_outline, max(1.2, rect.height() / 12)))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawEllipse(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5))
             elif index >= 0:
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
                 painter.setPen(QPen(box_outline, max(1, rect.height() // 16)))

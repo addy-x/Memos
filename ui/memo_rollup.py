@@ -28,7 +28,7 @@ class MemoRollupMixin:
         """
         # 버튼 크기: rolled_h 기준 비율 계산 (최소 18, 최대 32)
         btn_h = max(18, min(32, int(rolled_h * 0.55)))
-        for btn in [self.btn_pin, self.btn_min, self.btn_close]:
+        for btn in [self.btn_pin, self.btn_min, self.btn_close, self.btn_more]:
             btn.setFixedSize(btn_h + 2, btn_h)
         # 타이틀 폰트 크기: rolled_h 기준 비율 계산 (최소 8pt, 최대 13pt)
         title_pt = max(8.0, min(13.0, rolled_h * 0.22))
@@ -43,7 +43,7 @@ class MemoRollupMixin:
         """펼친 상태로 복원 시 타이틀바/버튼 크기를 기본값으로 되돌리고
         제목 색상도 테마 팔레트로 통일합니다.
         """
-        for btn in [self.btn_pin, self.btn_min, self.btn_close]:
+        for btn in [self.btn_pin, self.btn_min, self.btn_close, self.btn_more]:
             btn.setFixedSize(28, 26)
         if hasattr(self, 'btn_max'):
             self.btn_max.setFixedSize(28, 26)
@@ -101,7 +101,7 @@ class MemoRollupMixin:
             self.lock_overlay.refresh()
             QTimer.singleShot(0, self.lock_overlay.refresh)
         self.btn_min.setToolTip("펼치기 (Ctrl+M)" if rolled else "접기 (Ctrl+M)")
-        self.btn_max.setVisible(not rolled)
+        self.btn_max.setVisible(not rolled and not self.is_ios_look())
         show_code_controls = not rolled and bool(self.memo_data.get('is_code_memo', False))
         for control in (self.btn_code_theme, self.code_lang_box, self.btn_format_code, self.btn_lang_icon):
             control.setVisible(show_code_controls)

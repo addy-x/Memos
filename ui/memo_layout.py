@@ -8,7 +8,7 @@ from ui.wheel_guard import guard_wheel
 from ui.overlay import LockOverlay
 from typing import Any
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLineEdit, QLabel, QComboBox, QSizeGrip, QFontComboBox, QCompleter
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import QFont, QIntValidator
 
 
@@ -58,7 +58,12 @@ class MemoLayoutMixin:
 
         # 글꼴 줄은 서식 줄 위에 엽니다. 아래에 열면 서식 줄의 버튼들이 위로 밀려 올라가 자리가 바뀝니다.
         cc_layout.addWidget(self.sub_fmt_widget)
-        cc_layout.addLayout(self.fmt_bar)
+        # 서식 줄은 위젯에 담아 둡니다. iOS 디자인에서는 이 위젯을 캡슐 모양으로 칠합니다.
+        self.fmt_widget = QWidget()
+        self.fmt_widget.setObjectName("FormatBar")
+        self.fmt_widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)    # 스타일시트 바탕이 칠해지게
+        self.fmt_widget.setLayout(self.fmt_bar)
+        cc_layout.addWidget(self.fmt_widget)
 
         self.update_toolbar_button_states()
         bg_l.addWidget(self.content_container)
@@ -141,6 +146,15 @@ class MemoLayoutMixin:
         self.btn_min.clicked.connect(self.toggle_rollup)
         self.btn_max.clicked.connect(self.toggle_maximize)
         self.btn_close.clicked.connect(self.close)
+
+        # iOS 디자인에서만 보이는 ⋯ 버튼: 메모 메뉴를 엽니다. (닫기·최대화는 그 메뉴와 Esc 로 옮김)
+        self.btn_more = QPushButton("⋯")
+        self.btn_more.setFixedSize(28, 26)
+        self.btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_more.setToolTip("메뉴 (닫기·최대화 포함)")
+        self.btn_more.clicked.connect(lambda: self.show_menu(QPoint(0, self.btn_more.height() + 2)))
+        self.btn_more.hide()
+        ctrl.insertWidget(ctrl.indexOf(self.btn_close), self.btn_more)
 
         bg_l.addLayout(ctrl)
 
