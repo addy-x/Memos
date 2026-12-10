@@ -44,3 +44,17 @@ def apply_memo_toolbar(w: Any) -> None:
         f"QPushButton {{ border: none; border-radius: 12px; background: {rgba(ink, 0.08)}; color: {ink}; "
         f"font-size: 8.5pt; font-weight: 600; padding: 0 8px; font-family: {modern_style.UI_FONT}; }} "
         f"QPushButton:hover {{ background: {rgba(ink, 0.16)}; }}")
+
+
+# ═══ 메모 탐색기 ═════════════════════════════════════════════════════════════
+def apply_explorer_filters(ex: Any) -> None:
+    """전체/일반/코드: Modern 처럼 고른 것만 채우고, 채운 버튼의 아이콘은 그 위에서 보이는 색으로. (흑백에서 검정 위 검정이 되지 않게)"""
+    modern_style.apply_explorer_filters.__wrapped__(ex)
+    settings = ex.ui_manager.sync_manager.settings
+    if not hasattr(ex.ui_manager, 'get_theme_icon'):
+        return
+    c = modern_style.app_colors(settings)
+    for btn, mode, icon in ((ex.btn_filter_all, "ALL", "total.svg"), (ex.btn_filter_gen, "GENERAL", "memo.svg"),
+                            (ex.btn_filter_code, "CODE", "codememo.svg")):
+        color = c["on_strong"] if ex.filter_mode == mode else c["ink"]
+        btn.setIcon(ex.ui_manager.get_theme_icon(icon, c["dark"], override_color=color))
