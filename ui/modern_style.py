@@ -274,7 +274,8 @@ def popup_qss(settings: Dict[str, Any]) -> str:
                  f"QListWidget::item {{ border-left: none; border-radius: 10px; padding: 0; }} "
                  f"QListWidget::item:selected {{ border-left: none; background: {on_bg}; }} "
                  f"QWidget#QuickSearch QLineEdit {{ border: none; border-bottom: 1px solid {pal['border']}; border-radius: 0; "
-                 f"background: transparent; font-size: 14pt; padding: 8px 4px 12px 4px; }}"
+                 f"background: transparent; font-size: 14pt; padding: 8px 4px 12px 4px; }} "
+                 f"QWidget#QuickSearch {{ background: transparent; border: none; }}"
                  if is_ios(settings) else "")
     return f"""
         QWidget#QuickSearch, QWidget#ReminderPopup {{ background: {pal['card']}; border: 1px solid {pal['text'] if neo else pal['border']};

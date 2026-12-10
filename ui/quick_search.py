@@ -5,14 +5,16 @@ import html
 import re
 
 from PyQt6.QtCore import QEvent, QSize, Qt
-from PyQt6.QtGui import QCursor, QGuiApplication, QIcon
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
+from PyQt6.QtGui import QColor, QCursor, QGuiApplication, QIcon
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
 
 from core import folders, reminders
-from ui import checklist, ios_icons, modern_style
+from ui import checklist, glass, ios_icons, modern_style
 from utils.text_utils import clean_plain_text
 
 IOS_TILE = {"check": "#FFCC00", "code": "#8E8E93", "lock": "#8E8E93", "memo": "#34C759"}     # 결과 줄 왼쪽 색 타일
+NEW_MEMO = "__new_memo__"                       # '빠른 동작: 이 제목으로 새 메모' 줄의 표시
+ROW_H, HEAD_H = 52, 30
 
 
 class _IosRow(QWidget):
@@ -55,8 +57,12 @@ class _IosRow(QWidget):
         """맞는 글자를 노란 바탕(흑백·고른 줄은 굵은 밑줄)으로."""
         out = html.escape(text)
         for w in sorted({w for w in self.query.split() if w}, key=len, reverse=True):
-            style = ("font-weight:800; text-decoration:underline;" if self.mono or on
-                     else "background-color: rgba(255, 204, 0, 0.55);")
+            if self.mono:
+                style = "font-weight:800; text-decoration:underline;"
+            elif on:                                    # 강조색 줄 위에서는 옅은 흰 바탕 (시안처럼)
+                style = "background-color: rgba(255, 255, 255, 0.30); font-weight:700;"
+            else:
+                style = "background-color: rgba(255, 204, 0, 0.55);"
             out = re.sub(re.escape(html.escape(w)), lambda mt: f"<span style='{style}'>{mt.group(0)}</span>", out, flags=re.I)
         return out
 
@@ -84,6 +90,44 @@ class _IosRow(QWidget):
         self.folder.setStyleSheet(f"color: {muted}; font-size: 8.5pt; background: transparent;")
 
 
+class _IosActionRow(QWidget):
+    """'빠른 동작' 한 줄: 연필 아이콘 · ''계란' 제목으로 새 메모'."""
+
+    def __init__(self, query: str, pal: Dict[str, str], mono: bool) -> None:
+        super().__init__()
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.query, self.pal, self.mono = query, pal, mono
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(10, 6, 12, 6)
+        lay.setSpacing(10)
+        self.tile = QLabel()
+        self.tile.setFixedSize(30, 30)
+        self.tile.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(self.tile)
+        self.label = QLabel()
+        self.label.setTextFormat(Qt.TextFormat.RichText)
+        self.label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        lay.addWidget(self.label, 1)
+        self.set_selected(False)
+
+    def set_selected(self, on: bool) -> None:
+        pal = self.pal
+        text = pal['highlight_text'] if on and not self.mono else (pal['bg'] if on else pal['text'])
+        ink = text if (on or self.mono) else ("#FFD60A" if QColor(pal['bg']).lightness() < 128 else "#E8A800")
+        self.tile.setPixmap(ios_icons.pixmap("new", ink, 18))
+        self.tile.setStyleSheet(f"background: {modern_style.rgba(text, 0.10)}; border-radius: 8px;")
+        q = html.escape(self.query.strip())
+        self.label.setText(f"<b>'{q}'</b> 제목으로 새 메모")
+        self.label.setStyleSheet(f"color: {text}; font-size: 10.5pt; background: transparent;")
+
+
+def _section_label(text: str, pal: Dict[str, str]) -> QLabel:
+    label = QLabel(text)
+    label.setStyleSheet(f"color: {modern_style.rgba(pal['text'], 0.50)}; font-size: 8.5pt; font-weight: 600;"
+                        f" background: transparent; padding: 8px 0 0 10px;")
+    return label
+
+
 class QuickSearch(QWidget):
     MAX_RESULTS = 30
 
@@ -95,6 +139,10 @@ class QuickSearch(QWidget):
         self.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.setObjectName("QuickSearch")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        # iOS: 창 바탕을 직접 반투명 유리로 칠합니다 (그 밖의 디자인은 스타일시트가 불투명하게 칠함)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self._glass_alpha = 1.0
+        self._glass_dark = False
         self.setFixedWidth(560)
 
         layout = QVBoxLayout(self)
@@ -116,6 +164,10 @@ class QuickSearch(QWidget):
         self.results.itemClicked.connect(lambda item: self.open_item(item))
         self.results.currentRowChanged.connect(self._restyle_rows)
         layout.addWidget(self.results)
+        self.foot_line = QFrame()                       # iOS: 아래 키 안내 위의 가는 선
+        self.foot_line.setFixedHeight(1)
+        self.foot_line.hide()
+        layout.addWidget(self.foot_line)
         self.hint = QLabel("↑↓ 고르기 · Enter 열기 · Esc 닫기")
         layout.addWidget(self.hint)
 
@@ -138,6 +190,7 @@ class QuickSearch(QWidget):
         self.search_icon.setVisible(ios)
         self.hint.setTextFormat(Qt.TextFormat.RichText if ios else Qt.TextFormat.PlainText)
         modern_style.round_window(self, sm.settings)
+        self._setup_glass(ios)
         self.input.clear()
         self.refresh_results()
         screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
@@ -148,6 +201,30 @@ class QuickSearch(QWidget):
         self.raise_()
         self.activateWindow()
         self.input.setFocus()
+
+    def _setup_glass(self, ios: bool) -> None:
+        """iOS: 창 뒤가 흐리게 비치는 유리(Windows 아크릴). 투명 효과를 끈 사람에게는 불투명하게."""
+        settings = self.ui_manager.sync_manager.settings
+        pal, dark = modern_style.app_palette(settings)
+        self._glass_dark = dark
+        self.foot_line.setVisible(ios)
+        self.foot_line.setStyleSheet(f"background: {modern_style.rgba(pal['text'], 0.10)}; border: none;")
+        if not ios:
+            glass.disable_blur(self)
+            self._glass_alpha = 1.0
+            return
+        transparent = glass.transparency_enabled()
+        blurred = transparent and glass.enable_blur(self, dark)
+        if not blurred:
+            glass.disable_blur(self)
+        self._glass_alpha = glass.fill_alpha(blurred, transparent)
+        self.update()
+
+    def paintEvent(self, event: Any) -> None:
+        if self._ios():
+            glass.paint_glass(self, self._glass_dark, self._glass_alpha)
+            return
+        super().paintEvent(event)
 
     # ── 찾기 ─────────────────────────────────────────────────────────────────
     def _text_of(self, memo: Dict[str, Any]) -> str:
@@ -211,9 +288,21 @@ class QuickSearch(QWidget):
                 item = QListWidgetItem("")
                 item.setData(Qt.ItemDataRole.UserRole, memo.get("id"))
                 item.setData(Qt.ItemDataRole.AccessibleTextRole, str(memo.get("title", "")) + " " + snippet)
-                item.setSizeHint(QSize(0, 52))
+                item.setSizeHint(QSize(0, ROW_H))
                 self.results.addItem(item)
                 self.results.setItemWidget(item, _IosRow(memo, snippet, query, pal, mono))
+            if query.strip():                            # 빠른 동작: 찾는 글자를 제목으로 새 메모
+                head = QListWidgetItem("")
+                head.setFlags(Qt.ItemFlag.NoItemFlags)
+                head.setSizeHint(QSize(0, HEAD_H))
+                self.results.addItem(head)
+                self.results.setItemWidget(head, _section_label("빠른 동작", pal))
+                item = QListWidgetItem("")
+                item.setData(Qt.ItemDataRole.UserRole, NEW_MEMO)
+                item.setData(Qt.ItemDataRole.AccessibleTextRole, f"'{query.strip()}' 제목으로 새 메모")
+                item.setSizeHint(QSize(0, ROW_H))
+                self.results.addItem(item)
+                self.results.setItemWidget(item, _IosActionRow(query, pal, mono))
             self._finish_results()
             return
         for memo in self.search(query):
@@ -231,8 +320,8 @@ class QuickSearch(QWidget):
     def _finish_results(self) -> None:
         if self.results.count():
             self.results.setCurrentRow(0)
-        rows = min(self.results.count(), 7)
-        self.results.setFixedHeight(max(1, rows) * 52 + 6)
+        heights = [self.results.item(i).sizeHint().height() or ROW_H for i in range(self.results.count())]
+        self.results.setFixedHeight(max(ROW_H, sum(heights[:8])) + 6)
         self.results.setVisible(self.results.count() > 0)
         if self._ios():
             self.hint.setText(self._keycaps() if self.results.count() else "맞는 메모가 없습니다")
@@ -250,7 +339,7 @@ class QuickSearch(QWidget):
     def _restyle_rows(self, row: int) -> None:
         for i in range(self.results.count()):
             w = self.results.itemWidget(self.results.item(i))
-            if isinstance(w, _IosRow):
+            if isinstance(w, (_IosRow, _IosActionRow)):
                 w.set_selected(i == row)
 
     # ── 고르기 ───────────────────────────────────────────────────────────────
@@ -259,13 +348,23 @@ class QuickSearch(QWidget):
         if item is None:
             return
         memo_id = item.data(Qt.ItemDataRole.UserRole)
+        if not memo_id and not (item.flags() & Qt.ItemFlag.ItemIsSelectable):
+            return                                       # '빠른 동작' 같은 머리글 줄
         self.hide()
+        if memo_id == NEW_MEMO:
+            self.ui_manager.create_empty_memo(title=self.input.text())
+            return
         if memo_id:
             self.ui_manager.show_specific_memo(memo_id)
 
     def move_selection(self, step: int) -> None:
-        if self.results.count():
-            self.results.setCurrentRow((self.results.currentRow() + step) % self.results.count())
+        count = self.results.count()
+        row = self.results.currentRow()
+        for _ in range(count):                           # 머리글 줄은 건너뜀
+            row = (row + step) % count
+            if self.results.item(row).flags() & Qt.ItemFlag.ItemIsSelectable:
+                self.results.setCurrentRow(row)
+                return
 
     def eventFilter(self, obj: Any, event: Any) -> bool:
         if obj is self.input and event.type() == QEvent.Type.KeyPress:

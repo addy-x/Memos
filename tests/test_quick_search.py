@@ -79,5 +79,40 @@ class QuickSearchPrivacyTest(support.UiTestCase):
         self.assertNotIn("body 0", text)
 
 
+
+
+
+class IosQuickSearchTest(support.UiTestCase):
+    """iOS 디자인: 유리 바탕, '빠른 동작'(찾는 글자를 제목으로 새 메모)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.sm.settings["ui_style"] = "ios"
+        self.qs = QuickSearch(self.ui)
+        self.addCleanup(self.qs.close)
+        self.qs.popup()
+
+    def test_window_paints_its_own_translucent_glass(self) -> None:
+        self.assertTrue(self.qs.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground))
+        self.assertLess(self.qs._glass_alpha, 1.0)
+
+    def test_quick_action_makes_a_memo_titled_with_the_query(self) -> None:
+        QTest.keyClicks(self.qs.input, "tag1")
+        # 결과 1개 + '빠른 동작' 머리글 + 새 메모 줄
+        self.assertEqual(self.qs.results.count(), 3)
+        QTest.keyClick(self.qs.input, Qt.Key.Key_Down)               # 머리글은 건너뜀
+        self.assertEqual(self.qs.results.currentRow(), 2)
+        before = set(self.ui.memo_windows)
+        QTest.keyClick(self.qs.input, Qt.Key.Key_Return)
+        self.assertFalse(self.qs.isVisible())
+        new = [self.ui.memo_windows[k] for k in set(self.ui.memo_windows) - before]
+        self.assertEqual(len(new), 1)
+        self.assertEqual(new[0].memo_data["title"], "tag1")
+
+    def test_no_quick_action_without_a_query(self) -> None:
+        self.assertNotIn("__new_memo__", [self.qs.results.item(i).data(Qt.ItemDataRole.UserRole)
+                                          for i in range(self.qs.results.count())])
+
+
 if __name__ == "__main__":
     unittest.main()

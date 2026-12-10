@@ -743,8 +743,9 @@ class UIManager:
                     break
 
 
-    def create_empty_memo(self) -> None:
-        self._create_blank_memo(is_code=False)
+    def create_empty_memo(self, title: str = "") -> None:
+        """새 메모를 만듭니다. title 을 주면 그 제목으로 (빠른 검색의 '이 제목으로 새 메모')."""
+        self._create_blank_memo(is_code=False, title=title)
 
     def create_code_memo(self) -> None:
         self._create_blank_memo(is_code=True)
@@ -761,7 +762,7 @@ class UIManager:
             title = f"{base_title} {idx}"
         return title
 
-    def _create_blank_memo(self, is_code: bool) -> None:
+    def _create_blank_memo(self, is_code: bool, title: str = "") -> None:
         cfg = self.sync_manager.settings
         step = self._cascade_count % 12
         self._cascade_count += 1
@@ -769,7 +770,7 @@ class UIManager:
 
         memo_data = {
             'id': str(uuid.uuid4()),
-            'title': self._unused_title("코드 메모" if is_code else "새 메모"),
+            'title': self._unused_title(title.strip() or ("코드 메모" if is_code else "새 메모")),
             'content': '',
             'font_size': 11,
             'opacity': float(cfg.get('default_memo_opacity', 1.0)),
