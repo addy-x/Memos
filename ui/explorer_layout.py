@@ -445,21 +445,21 @@ class ExplorerLayoutMixin:
         self.b_sync.setIcon(self.ui_manager.get_theme_icon("cloude.svg", is_dark))
         self.btn_settings.setIcon(self.ui_manager.get_theme_icon("setting.svg", is_dark))
         hover = "rgba(255,255,255,0.14)" if is_dark else "rgba(0,0,0,0.10)"
-        self.btn_settings.setStyleSheet(f"QPushButton {{ border: none; background: transparent; border-radius: 0px; }} "
+        self.btn_settings.setStyleSheet(f"QPushButton {{ border: none; background: transparent; border-radius: {modern_style.r(8)}; }} "
                                         f"QPushButton:hover {{ background: {hover}; }}")
         ink = modern_style.app_palette(self.ui_manager.sync_manager.settings)[0]['text']
         self.btn_preview_copy.setIcon(self.ui_manager.get_theme_icon("copy.svg", is_dark))
         pal = modern_style.app_palette(self.ui_manager.sync_manager.settings)[0]
         # 본문 글자 위에 떠 있으므로 바탕을 칠하고 가는 테두리를 둡니다. (코드 블록의 복사 버튼처럼)
         self.btn_preview_copy.setStyleSheet(
-            f"QPushButton {{ border: 1px solid {pal['border']}; background: {pal['card']}; border-radius: 0px; padding: 0; }} "
+            f"QPushButton {{ border: 1px solid {pal['border']}; background: {pal['card']}; border-radius: {modern_style.r(8)}; padding: 0; }} "
             f"QPushButton:hover {{ border-color: {ink}; }}")
         self.btn_preview_fold.setStyleSheet(
-            f"QPushButton {{ border: none; background: transparent; border-radius: 0px; padding: 0 8px; color: {ink}; }} "
+            f"QPushButton {{ border: none; background: transparent; border-radius: {modern_style.r(8)}; padding: 0 8px; color: {ink}; }} "
             f"QPushButton:hover {{ background: {hover}; }}")
         self.btn_reminders.setIcon(self.ui_manager.get_theme_icon("alarm.svg", is_dark))
         self.btn_reminders.setStyleSheet(
-            f"QPushButton {{ border: none; background: transparent; border-radius: 0px; padding: 0 5px; color: {ink}; "
+            f"QPushButton {{ border: none; background: transparent; border-radius: {modern_style.r(8)}; padding: 0 5px; color: {ink}; "
             f"font-family: {modern_style.UI_FONT}; font-size: 9.5pt; font-weight: 700; }} "
             f"QPushButton:hover {{ background: {hover}; }}")
         self.b_del.setIcon(self.ui_manager.get_theme_icon("minus.svg", is_dark))

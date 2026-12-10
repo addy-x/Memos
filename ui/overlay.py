@@ -185,12 +185,12 @@ class LockOverlay(PanelOverlay):
             QLabel[role="title"] {{ font-size: 11pt; font-weight: 700; }}
             QLabel[role="error"] {{ color: {modern_style.DANGER}; font-weight: 600; }}
             QLineEdit {{
-                padding: 7px 9px; border: 1px solid {modern_style.rgba(ink, 0.35)}; border-radius: 0px; background: {field};
+                padding: 7px 9px; border: 1px solid {modern_style.rgba(ink, 0.35)}; border-radius: {modern_style.r(8)}; background: {field};
                 color: {ink}; font-family: {modern_style.UI_FONT}; font-size: 10pt; selection-background-color: {pal['accent']};
             }}
             QLineEdit:focus {{ border-color: {on_bg}; }}
             QPushButton {{
-                padding: 6px 14px; border: 1px solid {modern_style.rgba(ink, 0.35)}; border-radius: 0px; background: transparent;
+                padding: 6px 14px; border: 1px solid {modern_style.rgba(ink, 0.35)}; border-radius: {modern_style.r(8)}; background: transparent;
                 color: {ink}; font-family: {modern_style.UI_FONT}; font-size: 9.5pt; font-weight: 600;
             }}
             QPushButton:hover {{ border-color: {on_bg}; }}

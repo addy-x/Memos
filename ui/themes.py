@@ -13,13 +13,26 @@ LIGHT_THEMES = {
     "mono":    {"name": "◻ Mono Paper (미니멀 화이트)",    "bg": "#FAFAFA", "card": "#FFFFFF", "input": "#FFFFFF", "text": "#18181B", "border": "rgba(24, 24, 27, 0.13)", "icon": "#18181B", "accent": "#4F46E5", "highlight_text": "#FFFFFF"}
 }
 
+def _ink_accent(pal: dict) -> dict:
+    """강조색 자리에 글자색을 쓰는 팔레트. (iOS 흑백 디자인: 강조는 검정, 다크에서는 흰색 한 가지)"""
+    return {**pal, "accent": pal["text"], "highlight_text": pal["card"]}
+
+
 def app_palette(settings: dict) -> tuple:
     """환경설정에서 고른 앱 색 테마와 다크 여부를 돌려줍니다. → (팔레트, is_dark)"""
     if settings.get("app_theme", "white") == "dark":
-        return DARK_THEMES.get(settings.get("dark_theme_mode", "dark"), DARK_THEMES["dark"]), True
-    return LIGHT_THEMES.get(settings.get("light_theme_mode", "white"), LIGHT_THEMES["white"]), False
+        pal, is_dark = DARK_THEMES.get(settings.get("dark_theme_mode", "dark"), DARK_THEMES["dark"]), True
+    else:
+        pal, is_dark = LIGHT_THEMES.get(settings.get("light_theme_mode", "white"), LIGHT_THEMES["white"]), False
+    if settings.get("ui_style") == "ios_mono":
+        pal = _ink_accent(pal)
+    return pal, is_dark
 
 
-def memo_palette(is_dark: bool) -> dict:
-    """메모 창은 앱 테마가 아니라 메모 자신의 배경 밝기에 맞춘 기본 팔레트를 씁니다."""
-    return DARK_THEMES["dark"] if is_dark else LIGHT_THEMES["white"]
+def memo_palette(is_dark: bool, settings: dict = None) -> dict:
+    """메모 창은 앱 테마가 아니라 메모 자신의 배경 밝기에 맞춘 기본 팔레트를 씁니다.
+    (settings 를 주면 디자인 스타일을 따름: iOS 흑백이면 강조색 대신 글자색)"""
+    pal = DARK_THEMES["dark"] if is_dark else LIGHT_THEMES["white"]
+    if settings and settings.get("ui_style") == "ios_mono":
+        pal = _ink_accent(pal)
+    return pal

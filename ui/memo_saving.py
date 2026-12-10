@@ -103,7 +103,7 @@ class MemoSavingMixin:
         is_rolled = getattr(self, '_is_rolled_up', False)
         rolled_h = self._get_rolled_height()
         title_pt = max(8.0, min(13.0, rolled_h * 0.22)) if is_rolled else 12.0
-        self.title_edit.setStyleSheet(f"border:1px solid {pal['accent']}; background:transparent; color:{pal['text']}; font-weight:bold; font-size:{title_pt}pt; border-radius:0px; font-family: {modern_style.UI_FONT};")
+        self.title_edit.setStyleSheet(f"border:1px solid {pal['accent']}; background:transparent; color:{pal['text']}; font-weight:bold; font-size:{title_pt}pt; border-radius:{modern_style.r(6)}; font-family: {modern_style.UI_FONT};")
         self.title_edit.setFocus()
         self.title_edit.setCursorPosition(len(self.title_edit.text()))
 

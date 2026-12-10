@@ -140,7 +140,7 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
         return (0.299 * color.red() + 0.587 * color.green() + 0.114 * color.blue()) / 255.0 < 0.5
 
     def _memo_theme_palette(self) -> Dict[str, Any]:
-        return memo_palette(self.is_dark_bg())
+        return memo_palette(self.is_dark_bg(), self.memo_window_get_settings())
 
     def show_toast(self, text: str, warn: bool = False) -> None:
         self.toast_label.setText(("⚠ " + text) if warn else text)

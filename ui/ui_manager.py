@@ -204,6 +204,7 @@ class UIManager:
     def apply_app_font(self) -> None:
         """환경설정의 앱 글꼴을 앱 전체에 적용합니다. (스타일시트가 없는 메뉴·풍선 도움말 등은 QApplication 글꼴을 따름)"""
         modern_style.set_app_font(self.sync_manager.settings.get("app_font_family", modern_style.DEFAULT_APP_FONT))
+        modern_style.set_ui_style(modern_style.style_of(self.sync_manager.settings))
         app = QApplication.instance()
         if app is not None:
             size = app.font().pointSizeF()

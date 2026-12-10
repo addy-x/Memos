@@ -6,7 +6,12 @@ from ui.themes import LIGHT_THEMES, DARK_THEMES
 from typing import Any
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QComboBox, QCheckBox, QFrame, QFontComboBox, QGroupBox, QScrollArea, QSlider, QSpinBox
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QColor, QFont
+
+from ui import modern_style
+
+# iOS 디자인과 어울리는 글꼴 (있으면 디자인을 고를 때 앱 글꼴로 골라 줌)
+IOS_FONT = "Pretendard"
 
 
 class ThemeTabMixin:
@@ -248,21 +253,33 @@ class ThemeTabMixin:
         self.ui_style_box = QComboBox()
         self.ui_style_box.addItem("Modern (기본)", "modern")
         self.ui_style_box.addItem("Neo (미니멀 · 선 중심)", "neo")
+        self.ui_style_box.addItem("iOS (둥근 모서리 · 컬러)", "ios")
+        self.ui_style_box.addItem("iOS 흑백 (둥근 모서리 · 검정/흰색)", "ios_mono")
         self.ui_style_box.setFixedHeight(36)
 
+        # 디자인을 고르면 어울리는 색 테마를 함께 골라 줍니다. (저장 전에 다시 바꿀 수 있음)
+        # Neo·iOS 흑백 → Mono Paper / Mono Graphite, iOS → Apple Pure White / Charcoal Gray
+        matching_themes = {"neo": ("mono", "mono"), "ios_mono": ("mono", "mono"), "ios": ("white", "dark")}
+
         def _on_ui_style_picked() -> None:
-            # Neo 디자인을 고르면 어울리는 Mono 색 테마를 함께 골라 줍니다. (저장 전에 다시 바꿀 수 있음)
-            if self.ui_style_box.currentData() != "neo" or getattr(self, "_loading_settings", False):
+            style = self.ui_style_box.currentData()
+            if style not in matching_themes or getattr(self, "_loading_settings", False):
                 return
-            for box in (self.dark_theme_box, self.light_theme_box):
-                idx = box.findData("mono")
+            light, dark = matching_themes[style]
+            for box, key in ((self.light_theme_box, light), (self.dark_theme_box, dark)):
+                idx = box.findData(key)
                 if idx >= 0:
                     box.setCurrentIndex(idx)
+            # iOS 디자인은 Pretendard 글꼴과 가장 잘 어울립니다. 이 PC에 있으면 앱 글꼴로 골라 줍니다.
+            if style in modern_style.IOS_STYLES and modern_style.font_installed(IOS_FONT):
+                self.app_font_box.setCurrentFont(QFont(IOS_FONT))
         self.ui_style_box.currentIndexChanged.connect(lambda _: _on_ui_style_picked())
 
         g_style_l.addWidget(self.ui_style_box)
         style_hint = QLabel("탐색기·환경설정·메모 창의 모양을 바꿉니다. 저장하면 바로 적용됩니다. "
-                            "Neo는 아래 색 테마의 'Mono Paper / Mono Graphite'와 가장 잘 어울립니다.")
+                            "Neo와 iOS 흑백은 아래 색 테마의 'Mono Paper / Mono Graphite'와, "
+                            "iOS는 'Apple Pure White / Charcoal Gray'와 가장 잘 어울립니다. "
+                            "iOS 디자인에는 Pretendard 글꼴을 권합니다.")
         style_hint.setProperty("role", "hint")
         style_hint.setWordWrap(True)
         g_style_l.addWidget(style_hint)

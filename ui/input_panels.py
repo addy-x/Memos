@@ -12,6 +12,8 @@ from PyQt6.QtCore import QEventLoop, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from ui import modern_style
+
 
 class FormPanel(QWidget):
     """제목·설명·입력 칸 몇 개·확인/취소로 이루어진 입력 묶음.
@@ -204,7 +206,7 @@ class ColorPanel(QWidget):
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setAutoDefault(False)
             btn.setToolTip(code)
-            btn.setStyleSheet(f"QPushButton {{ background: {code}; border: 1px solid rgba(128,128,128,0.55); border-radius: 0px; padding: 0; }}"
+            btn.setStyleSheet(f"QPushButton {{ background: {code}; border: 1px solid rgba(128,128,128,0.55); border-radius: {modern_style.r(8)}; padding: 0; }}"
                               f"QPushButton:hover {{ border: 2px solid #007AFF; }}")
             btn.clicked.connect(lambda checked, c=code: self.code.setText(c))
             grid.addWidget(btn, n // 8, n % 8)

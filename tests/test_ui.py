@@ -993,9 +993,10 @@ class DesignStyleTest(UiTestCase):
         return [ex.bg.styleSheet(), ex.table.styleSheet(), ex.pv.styleSheet(), ex.b_new.styleSheet(),
                 win.styleSheet(), w.bg.styleSheet(), w.btn_bold.styleSheet()]
 
-    def test_only_modern_and_neo_are_offered(self) -> None:
+    def test_offered_design_styles(self) -> None:
         win = sw.SettingsWindow(self.sm)
-        self.assertEqual([win.ui_style_box.itemData(i) for i in range(win.ui_style_box.count())], ["modern", "neo"])
+        self.assertEqual([win.ui_style_box.itemData(i) for i in range(win.ui_style_box.count())],
+                         ["modern", "neo", "ios", "ios_mono"])
         self.assertEqual(win.ui_style_box.currentData(), "modern")
 
     def test_old_classic_setting_falls_back_to_modern(self) -> None:
@@ -1037,6 +1038,39 @@ class DesignStyleTest(UiTestCase):
         win.save()
         self.assertEqual(self._sheets(ex, win, w)[:4], modern_sheets)
         self.assertEqual(ex.title_label.styleSheet(), modern_title)
+
+    def test_ios_rounds_corners_and_mono_uses_ink(self) -> None:
+        from ui.themes import DARK_THEMES, LIGHT_THEMES
+        ex = self.explorer()
+        w = self.open_window("memo-0000")
+        win = sw.SettingsWindow(self.sm)
+
+        win.ui_style_box.setCurrentIndex(win.ui_style_box.findData("ios"))
+        self.assertEqual(win.light_theme_box.currentData(), "white")    # 어울리는 색 테마를 함께 골라 줌
+        self.assertEqual(win.dark_theme_box.currentData(), "dark")
+        win.save()
+        self.assertEqual(self.sm.settings["ui_style"], "ios")
+        self.assertRegex(ex.bg.styleSheet(), r"border-radius: 1[0-9]px")              # 창이 둥글게
+        self.assertRegex(w.bg.styleSheet(), r"border-radius: 1[0-9]px")
+        self.assertIn(LIGHT_THEMES["white"]["accent"], ex.b_new.styleSheet())         # 주요 버튼은 강조색
+
+        win.ui_style_box.setCurrentIndex(win.ui_style_box.findData("ios_mono"))
+        self.assertEqual(win.light_theme_box.currentData(), "mono")
+        win.save()
+        self.assertIn(LIGHT_THEMES["mono"]["text"], ex.b_new.styleSheet())            # 흑백: 주요 버튼은 글자색
+        self.assertNotIn(LIGHT_THEMES["mono"]["accent"], ex.b_new.styleSheet())
+        self.assertRegex(ex.bg.styleSheet(), r"border-radius: 1[0-9]px")
+
+        self.sm.settings["app_theme"] = "dark"                                       # 다크 흑백: 흰 버튼에 검은 글자
+        win.load()
+        win.ui_style_box.setCurrentIndex(win.ui_style_box.findData("ios_mono"))
+        win.save()
+        self.assertIn(DARK_THEMES["mono"]["text"], ex.b_new.styleSheet())
+
+        win.ui_style_box.setCurrentIndex(win.ui_style_box.findData("modern"))
+        win.save()
+        for sheet in self._sheets(ex, win, w):                                       # 되돌리면 다시 각지게
+            self.assertNotRegex(sheet, r"border-radius: [1-9]")
 
 
 class LockedMemoUiTest(UiTestCase):
