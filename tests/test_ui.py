@@ -1039,6 +1039,35 @@ class DesignStyleTest(UiTestCase):
         self.assertEqual(self._sheets(ex, win, w)[:4], modern_sheets)
         self.assertEqual(ex.title_label.styleSheet(), modern_title)
 
+    def test_ios_explorer_uses_three_columns(self) -> None:
+        from ui.explorer_ios import SUBTITLE_ROLE
+        ex = self.explorer()
+        width, content = ex.width(), ex.content_width()
+        self.assertIs(ex.preview_box.parentWidget(), ex.bg)
+        self.assertTrue(ex.table.horizontalHeader().isVisibleTo(ex))
+        self.sm.settings["ui_style"] = "ios"
+        ex.apply_theme_style()
+        outer = ex.bg.layout()
+        self.assertGreaterEqual(outer.indexOf(ex.preview_box), 0)                    # 미리보기가 오른쪽 칸으로
+        self.assertEqual(ex.preview_box.width(), ex.PREVIEW_COLUMN_WIDTH)
+        self.assertEqual(ex.width(), width + ex.preview_extra() + ex._sidebar_extra)  # 창은 덧붙인 만큼만 늘고
+        self.assertEqual(ex.content_width(), content)                                # 본래 너비는 그대로
+        self.assertTrue(ex.folder_list.isVisibleTo(ex))                              # 폴더는 사이드바
+        self.assertFalse(ex.table.horizontalHeader().isVisibleTo(ex) or not ex.table.isColumnHidden(3))
+        self.assertTrue(ex.btn_open_memo.isVisibleTo(ex))
+        self.assertTrue(ex.table.item(0, 2).data(SUBTITLE_ROLE))                    # 두 줄 목록
+        ex.table.selectRow(0)
+        ex.on_cell_click(0, 2)
+        ex.open_previewed_memo()
+        self.assertIn(ex.table.item(0, 2).data(Qt.ItemDataRole.UserRole)["id"], self.ui.memo_windows)
+        self.sm.settings["ui_style"] = "modern"
+        ex.apply_theme_style()
+        self.assertEqual(outer.indexOf(ex.preview_box), -1)                          # 다시 목록 아래로
+        self.assertEqual((ex.preview_extra(), ex.content_width()), (0, content))
+        self.assertTrue(ex.table.horizontalHeader().isVisibleTo(ex) and not ex.table.isColumnHidden(3))
+        self.assertFalse(ex.btn_open_memo.isVisibleTo(ex))
+        self.assertIsNone(ex.table.item(0, 2).data(SUBTITLE_ROLE))
+
     def test_ios_memo_window_moves_close_into_the_menu(self) -> None:
         w = self.open_window("memo-0000")
         self.assertTrue(w.btn_close.isVisibleTo(w) and w.btn_max.isVisibleTo(w))

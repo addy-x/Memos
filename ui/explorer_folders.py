@@ -25,6 +25,8 @@ class ExplorerFoldersMixin:
         return self.current_folder not in (folders.ALL, folders.UNFILED)
 
     def folder_ui_mode(self) -> str:
+        if modern_style.is_ios(self.ui_manager.sync_manager.settings):
+            return "sidebar"                             # iOS 3단: 폴더는 왼쪽 사이드바
         mode = self.ui_manager.sync_manager.settings.get("folder_ui", "tabs")
         return mode if mode in folders.UI_MODES else "tabs"
 

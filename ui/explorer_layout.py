@@ -4,6 +4,7 @@
 (MemoExplorerWindow 에 섞어 쓰는 부분)
 """
 from ui.check_marks import CheckEdit
+from ui.explorer_ios import SUBTITLE_ROLE, TwoLineDelegate, make_list_filler  # noqa: F401
 from ui import modern_style
 from ui.tab_strip import TabStrip
 from typing import List, Any
@@ -217,6 +218,8 @@ class ExplorerLayoutMixin:
         h.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
         self.table.setColumnWidth(4, 70)
         h.sectionClicked.connect(self.on_header_click)
+        self._two_line_delegate = TwoLineDelegate(self.table)      # iOS: 제목 칸을 두 줄로 (다른 디자인에서는 원래대로 그림)
+        self.table.setItemDelegateForColumn(2, self._two_line_delegate)
         bg_l.addWidget(self.table)
 
     def _build_pager(self, bg_l: Any) -> None:
@@ -252,6 +255,16 @@ class ExplorerLayoutMixin:
 
     def _build_preview(self, bg_l: Any) -> None:
         """미리보기: 제목 줄(왼쪽 환경설정 버튼과 알림(토스트) · 가운데 제목과 접기 버튼 · 오른쪽 예약된 알림 버튼), 그 아래 본문 칸."""
+        # 미리보기 묶음(제목 줄·본문 칸·빈 칸)은 위젯 하나에 담습니다. iOS 디자인에서는 이 묶음을 오른쪽 칸으로 옮깁니다.
+        self.preview_box = QWidget()
+        box_l = QVBoxLayout(self.preview_box)
+        box_l.setContentsMargins(0, 0, 0, 0)
+        self._main_col = bg_l
+        self._preview_index = bg_l.count()
+        bg_l.addWidget(self.preview_box, 1)
+        self._list_filler = make_list_filler()
+        bg_l.addWidget(self._list_filler, 1)
+        bg_l = box_l
         pv_head = QHBoxLayout()
         pv_head.setSpacing(10)
         # 양옆 묶음이 남는 너비를 똑같이 나눠 가져, 제목이 줄의 가운데에 옵니다.
@@ -275,6 +288,13 @@ class ExplorerLayoutMixin:
         self.update_reminder_button()
         pv_right.addStretch()
         pv_right.addWidget(self.btn_reminders)
+        # iOS 3단 배치에서만 보이는 '메모 열기' 버튼 (미리보기에 보이는 메모를 엶)
+        self.btn_open_memo = QPushButton("메모 열기")
+        self.btn_open_memo.setFixedHeight(26)
+        self.btn_open_memo.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_open_memo.clicked.connect(self.open_previewed_memo)
+        self.btn_open_memo.hide()
+        pv_right.addWidget(self.btn_open_memo)
         # 가운데 제목 '미리보기 ▾' 가 곧 접기·펼치기 버튼입니다. 접으면 본문 칸이 사라지고 그만큼 탐색기가 줄어듭니다. (PC마다 기억)
         self.btn_preview_fold = QPushButton("")
         self.btn_preview_fold.setFixedHeight(24)
@@ -327,7 +347,8 @@ class ExplorerLayoutMixin:
     def _show_preview(self, opening: bool) -> None:
         self.pv.setVisible(opening)
         self._pv_filler.setVisible(not opening)
-        self.btn_preview_fold.setText("미리보기 ▾" if opening else "미리보기 ▸")
+        three = getattr(self, '_three_columns', False)       # iOS 3단: 옆 칸의 미리보기는 접지 않음
+        self.btn_preview_fold.setText("미리보기" if three else "미리보기 ▾" if opening else "미리보기 ▸")
         self.btn_preview_fold.setToolTip("미리보기 접기" if opening else "미리보기 펼치기")
 
     def _build_status_row(self, bg_l: Any) -> None:
