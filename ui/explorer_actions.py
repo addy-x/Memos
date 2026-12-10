@@ -184,7 +184,8 @@ class ExplorerActionsMixin:
         self.ui_manager.sync_manager.set_reminder(target, reminder)
         if w:
             w.refresh_reminder_badge()
-        self.show_toast("⏰ " + reminders.describe(reminder) if reminder else "알림을 해제했습니다")
+        bell = "" if modern_style.is_ios(self.ui_manager.sync_manager.settings) else "⏰ "
+        self.show_toast(bell + reminders.describe(reminder) if reminder else "알림을 해제했습니다")
         self.refresh()
 
     def update_reminder_button(self) -> None:

@@ -236,7 +236,8 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
         sm.set_reminder(self.memo_data, reminder)
         self.refresh_reminder_badge()
         self._refresh_explorer()
-        self.show_toast("⏰ " + reminders.describe(reminder) if reminder else "알림을 해제했습니다")
+        bell = "" if self.is_ios_look() else "⏰ "
+        self.show_toast(bell + reminders.describe(reminder) if reminder else "알림을 해제했습니다")
 
     # ── 변경 기록 ────────────────────────────────────────────────────────────
     def show_history(self) -> None:

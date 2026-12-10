@@ -17,7 +17,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Any, Callable, Dict, Iterator
 
-from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtCore import QRectF, QPointF, Qt
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PyQt6.QtWidgets import QPushButton
 
@@ -196,6 +196,31 @@ def _check_icon(color: str = "#FFFFFF") -> str:
     return _icon_file(f"check_{QColor(color).name()[1:]}", 36, draw)
 
 
+def _switch_icon(on: bool, accent: str, is_dark: bool) -> str:
+    """iOS 켜고 끄는 스위치(체크박스 대신). 켜짐: 강조색 바탕에 오른쪽 흰 원 / 꺼짐: 회색 바탕에 왼쪽 흰 원."""
+    w, h = 102, 62                                       # 2배로 그려 51×31 로 보임
+    track = QColor(accent) if on else (QColor(120, 120, 128, 92) if is_dark else QColor(120, 120, 128, 40))
+    path = Path(tempfile.gettempdir()) / "memoit_ui" / f"switch_{int(on)}_{track.name(QColor.NameFormat.HexArgb)[1:]}.png"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pix = QPixmap(w, h)
+        pix.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pix)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(track)
+        painter.drawRoundedRect(QRectF(0, 0, w, h), h / 2, h / 2)
+        painter.setBrush(QColor(0, 0, 0, 40))
+        knob = h - 8
+        x = w - knob - 4 if on else 4
+        painter.drawEllipse(QRectF(x, 5, knob, knob))
+        painter.setBrush(QColor("#FFFFFF"))
+        painter.drawEllipse(QRectF(x, 4, knob, knob))
+        painter.end()
+        pix.save(str(path))
+    return path.as_posix()
+
+
 def _arrow_icon(direction: str, is_dark: bool) -> str:
     """콤보박스·숫자 입력칸에 쓰는 작은 화살표."""
     def draw(painter: QPainter) -> None:
@@ -242,8 +267,12 @@ def popup_qss(settings: Dict[str, Any]) -> str:
     on_bg, on_text = (pal['text'], pal['bg']) if neo else (pal['accent'], pal['highlight_text'])
     soft = _tint(is_dark, 0.08) if neo else _rgba(pal['accent'], 0.16)
     # iOS: 고른 결과는 왼쪽 막대 없이 둥근 바탕으로 (Spotlight 처럼)
-    ios_items = (f"QListWidget::item {{ border-left: none; border-radius: 10px; }} "
-                 f"QListWidget::item:selected {{ border-left: none; background: {_rgba(on_bg, 0.16)}; }}"
+    # iOS: 고른 결과는 강조색(흑백은 글자색)을 꽉 채운 둥근 줄, 검색 칸은 테두리 없이 크게 (Spotlight 처럼)
+    ios_items = (f"QWidget#ReminderPopup QPushButton {{ border-radius: 12px; padding: 7px 10px; }} "
+                 f"QListWidget::item {{ border-left: none; border-radius: 10px; padding: 0; }} "
+                 f"QListWidget::item:selected {{ border-left: none; background: {on_bg}; }} "
+                 f"QWidget#QuickSearch QLineEdit {{ border: none; border-bottom: 1px solid {pal['border']}; border-radius: 0; "
+                 f"background: transparent; font-size: 14pt; padding: 8px 4px 12px 4px; }}"
                  if is_ios(settings) else "")
     return f"""
         QWidget#QuickSearch, QWidget#ReminderPopup {{ background: {pal['card']}; border: 1px solid {pal['text'] if neo else pal['border']};
@@ -390,7 +419,31 @@ def _form_qss(pal: Dict[str, Any], is_dark: bool, neo: bool, field: str) -> str:
             selection-background-color: {on_bg}; selection-color: {on_text};
         }}
         QCalendarWidget QAbstractItemView:disabled {{ color: {_muted(is_dark)}; }}
+        {_ios_form_qss(pal, is_dark, on_bg, on_text) if _current_style in ("ios", "ios_mono") else ""}
         {scrollbars(is_dark)}
+    """
+
+
+def _ios_form_qss(pal: Dict[str, Any], is_dark: bool, on_bg: str, on_text: str) -> str:
+    """iOS: 체크박스는 스위치, 빠른 선택은 알약, 요일은 원, 묶음은 옅은 카드, 확인 버튼은 큰 알약."""
+    fill = _rgba(pal['text'], 0.07)
+    return f"""
+        QCheckBox::indicator {{ width: 51px; height: 31px; border: none; background: transparent; outline: none;
+            image: url({_switch_icon(False, on_bg, is_dark)}); }}
+        QCheckBox::indicator:checked {{ border: none; background: transparent; outline: none;
+            image: url({_switch_icon(True, on_bg, is_dark)}); }}
+        QPushButton[role="quick"] {{ border: none; background: {fill}; border-radius: 15px; padding: 7px 10px; font-weight: 600; }}
+        QPushButton[role="quick"]:hover {{ background: {_rgba(pal['text'], 0.13)}; }}
+        QPushButton[role="pick"] {{ border: none; background: {fill}; border-radius: 17px; padding: 0; min-width: 34px;
+            max-width: 34px; min-height: 34px; max-height: 34px; font-weight: 600; }}
+        QPushButton[role="pick"]:checked {{ background: {on_bg}; color: {on_text}; }}
+        QPushButton[role="seg"] {{ border: none; background: transparent; border-radius: 8px; padding: 6px 0; font-weight: 600; }}
+        QPushButton[role="seg"]:checked {{ background: {pal['card']}; border: 1px solid {pal['border']}; }}
+        QWidget#IosSeg {{ background: {fill}; border-radius: 10px; }}
+        QWidget#IosCard {{ background: {fill}; border-radius: 14px; }}
+        QCalendarWidget QAbstractItemView {{ selection-background-color: transparent; selection-color: {pal['text']}; }}
+        QPushButton[role="primary"] {{ border-radius: 12px; padding: 10px 16px; font-size: 10.5pt; }}
+        QPushButton {{ border-radius: 12px; }}
     """
 
 

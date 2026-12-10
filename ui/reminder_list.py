@@ -46,11 +46,19 @@ class ReminderListPanel(QWidget):
         self.rows: Dict[str, QFrame] = {}                                   # 메모 id → 그 알림의 줄
         self._undo: Optional[Tuple[str, Optional[Dict[str, Any]]]] = None   # 방금 바꾼 알림의 (메모 id, 바꾸기 전 값)
         self.setMinimumWidth(self.WIDTH)
-        pal, _ = modern_style.app_palette(live_settings.current())
-        self.setStyleSheet(f"""
-            QFrame#ReminderRow {{ border: none; border-top: 1px solid {pal['border']}; }}
+        settings = live_settings.current()
+        pal, _ = modern_style.app_palette(settings)
+        self.ios = modern_style.is_ios(settings)
+        fill = modern_style.rgba(pal['text'], 0.06)
+        # iOS: 줄마다 옅은 둥근 카드, 단추는 알약
+        row_qss = (f"QFrame#ReminderRow {{ border: none; background: {fill}; border-radius: 12px; }} "
+                   f"QPushButton[role=\"mini\"] {{ border: none; background: {modern_style.rgba(pal['text'], 0.08)}; "
+                   f"border-radius: 13px; padding: 5px 10px; font-weight: 600; }} "
+                   f"QPushButton[role=\"mini\"]:hover {{ background: {modern_style.rgba(pal['text'], 0.15)}; }}"
+                   if self.ios else f"QFrame#ReminderRow {{ border: none; border-top: 1px solid {pal['border']}; }}")
+        self.setStyleSheet(row_qss + f"""
             QScrollArea#ReminderRows, QWidget#ReminderRowsBody {{ background: transparent; border: none; }}
-            QPushButton[role="mini"] {{ padding: 4px 8px; font-weight: 500; }}
+            {'' if self.ios else 'QPushButton[role="mini"] { padding: 4px 8px; font-weight: 500; }'}
             QLabel[role="when"] {{ font-weight: 700; }}
             QLabel[role="late"] {{ color: {modern_style.DANGER}; font-size: 9pt; font-weight: 600; }}
         """)
@@ -59,7 +67,13 @@ class ReminderListPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
         head = QHBoxLayout()
-        title = QLabel("⏰ 예약된 알림")
+        if self.ios:
+            from ui import ios_icons
+            accent = modern_style.app_colors(settings)["ink"] if modern_style.app_colors(settings)["neo"] else pal['accent']
+            title = QLabel(ios_icons.img_tag("bell", accent, 16) + "&nbsp;예약된 알림")
+            title.setTextFormat(Qt.TextFormat.RichText)
+        else:
+            title = QLabel("⏰ 예약된 알림")
         title.setProperty("role", "title")
         head.addWidget(title)
         self.count_label = QLabel("")
@@ -72,7 +86,7 @@ class ReminderListPanel(QWidget):
         self.rows_body.setObjectName("ReminderRowsBody")
         self.rows_box = QVBoxLayout(self.rows_body)
         self.rows_box.setContentsMargins(0, 0, 0, 0)
-        self.rows_box.setSpacing(0)
+        self.rows_box.setSpacing(8 if self.ios else 0)
         self.rows_scroll = QScrollArea()
         self.rows_scroll.setObjectName("ReminderRows")
         self.rows_scroll.setWidgetResizable(True)
@@ -163,8 +177,8 @@ class ReminderListPanel(QWidget):
         row = QFrame()
         row.setObjectName("ReminderRow")
         box = QVBoxLayout(row)
-        box.setContentsMargins(0, 8, 0, 8)
-        box.setSpacing(3)
+        box.setContentsMargins(*((12, 10, 12, 10) if self.ios else (0, 8, 0, 8)))
+        box.setSpacing(4 if self.ios else 3)
 
         top = QHBoxLayout()
         top.setSpacing(8)
@@ -178,9 +192,15 @@ class ReminderListPanel(QWidget):
         top.addStretch(1)
         box.addLayout(top)
 
-        text = ("🔒 " if entry["locked"] else "") + " ".join(entry["title"].split())
+        lock = "🔒 " if entry["locked"] and not self.ios else ""
+        text = lock + " ".join(entry["title"].split())
         title = QLabel(text)
         title.setText(title.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, self.WIDTH - 12))
+        if self.ios and entry["locked"]:                 # 자물쇠는 그린 아이콘으로
+            from ui import ios_icons
+            pal, _ = modern_style.app_palette(live_settings.current())
+            title.setTextFormat(Qt.TextFormat.RichText)
+            title.setText(ios_icons.img_tag("lock", modern_style.rgba(pal['text'], 0.6), 12) + "&nbsp;" + title.text().replace("&", "&amp;").replace("<", "&lt;"))
         title.setToolTip(text)
         box.addWidget(title)
 
