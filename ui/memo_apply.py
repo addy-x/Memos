@@ -74,7 +74,7 @@ class MemoApplyMixin:
                 m = self.bg_layout.contentsMargins()
                 self.bg_layout.setContentsMargins(18, m.top(), 8, m.bottom())
             self.bg.setStyleSheet(re.sub(r"border-radius: \d+px", f"border-radius: {radius}px", self.bg.styleSheet()))
-        self.fmt_bar.setContentsMargins(*((8, 3, 8, 3) if ios else (0, 4, 0, 0)))
+        self.fmt_bar.setContentsMargins(*((7, 5, 7, 5) if ios else (0, 4, 0, 0)))
         if not ios:
             self.fmt_widget.setStyleSheet("")
         self._place_title(ios and not rolled)
@@ -139,8 +139,23 @@ class MemoApplyMixin:
             getattr(self, name).setVisible(not ios)
         if ios:
             self.btn_reminder.hide()
-        for b in (self.btn_fmt_bell, self.btn_fmt_lock, self.btn_fmt_more):
+        for b in (self.btn_fmt_bell, self.btn_fmt_lock, self.btn_fmt_more, self.fmt_sep):
             b.setVisible(ios and not rolled)
+        # 캡슐 안 버튼은 시안처럼 큼직한 원(34), 그 밖에는 원래 크기
+        for b in (self.btn_bullet, self.btn_check, self.btn_indent, self.btn_fmt_bell, self.btn_fmt_lock, self.btn_fmt_more):
+            if ios:
+                b.setFixedSize(34, 34)
+            elif b in (self.btn_fmt_bell, self.btn_fmt_lock, self.btn_fmt_more):
+                b.setFixedSize(30, 28)
+            else:
+                b.setFixedSize(24, 24)
+        if ios:
+            self.btn_toggle_sub_fmt.setFixedSize(38, 34)
+        else:
+            self.btn_toggle_sub_fmt.setMinimumWidth(0)
+            self.btn_toggle_sub_fmt.setMaximumWidth(16777215)
+            self.btn_toggle_sub_fmt.setFixedHeight(24)
+        self.fmt_bar.setSpacing(2 if ios else 4)
         aa = self.btn_toggle_sub_fmt
         if ios and self.fmt_bar.indexOf(aa) != 0:          # 시안 순서: Aa · 체크 · 글머리 · 들여쓰기 | 알림 · 잠금 · ⋯
             self._aa_index = self.fmt_bar.indexOf(aa)
@@ -158,15 +173,17 @@ class MemoApplyMixin:
             self.lbl_alarm.setPixmap(QPixmap())
             self.lbl_alarm.setText("⏰")
         layout = self.content_container.layout()
+        # 그림자는 담긴 칸 밖으로 못 나가 아래쪽이 잘려 보이므로, iOS 에서는 캡슐 아래에 그림자 자리를 둠
+        layout.setContentsMargins(0, 0, 0, 14 if ios and not rolled else 0)
         if ios:
             self.fmt_widget.setFixedWidth(self.fmt_widget.sizeHint().width())
             layout.setAlignment(self.fmt_widget, Qt.AlignmentFlag.AlignHCenter)
             if self.fmt_widget.graphicsEffect() is None:
                 from PyQt6.QtWidgets import QGraphicsDropShadowEffect
                 shadow = QGraphicsDropShadowEffect(self.fmt_widget)
-                shadow.setBlurRadius(18)
-                shadow.setOffset(0, 3)
-                shadow.setColor(QColor(0, 0, 0, 50))
+                shadow.setBlurRadius(22)
+                shadow.setOffset(0, 2)
+                shadow.setColor(QColor(0, 0, 0, 34))
                 self.fmt_widget.setGraphicsEffect(shadow)
         else:
             self.fmt_widget.setMinimumWidth(0)
@@ -199,7 +216,7 @@ class MemoApplyMixin:
         pairs = [(self.btn_pin, "pin_on" if pinned else "pin", ink_name if pinned else soft_name, 15),
                  (self.btn_min, "down" if rolled else "up", soft_name, 15),
                  (self.btn_more, "more", soft_name, 15),
-                 (self.btn_bullet, "bullet", ink_name, 18), (self.btn_check, "list", ink_name, 18),
+                 (self.btn_bullet, "bullet", ink_name, 18), (self.btn_check, "checklist", ink_name, 18),
                  (self.btn_indent, "indent", ink_name, 18), (self.btn_fmt_bell, "bell", ink_name, 18),
                  (self.btn_fmt_lock, "lock", ink_name, 18), (self.btn_fmt_more, "more", ink_name, 18)]
         for btn, name, color, size in pairs:

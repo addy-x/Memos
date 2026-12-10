@@ -235,7 +235,12 @@ class MemoLayoutMixin:
         self.btn_reminder.clicked.connect(self.edit_reminder)
         self.btn_reminder.hide()
         self.fmt_bar.addWidget(self.btn_reminder)
-        # iOS 디자인의 서식 캡슐에서만 보이는 버튼: 알림 · 암호 · 나머지 메뉴
+        # iOS 디자인의 서식 캡슐에서만 보이는 것: 가는 칸막이 | 알림 · 암호 · 나머지 메뉴
+        self.fmt_sep = QFrame()
+        self.fmt_sep.setObjectName("FormatSep")
+        self.fmt_sep.setFixedSize(1, 18)
+        self.fmt_sep.hide()
+        self.fmt_bar.addWidget(self.fmt_sep, 0, Qt.AlignmentFlag.AlignVCenter)
         self.btn_fmt_bell = QPushButton("🔔")
         self.btn_fmt_bell.setToolTip("알림 (Ctrl+R)")
         self.btn_fmt_bell.clicked.connect(self.edit_reminder)

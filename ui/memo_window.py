@@ -174,8 +174,8 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
     def refresh_progress(self) -> None:
         """제목 줄의 진행 표시('☐ 3/5', 다 끝내면 '☑ 5/5')를 지금 본문에 맞춥니다. 체크리스트가 없거나 잠긴 메모면 숨깁니다."""
         text = "" if self.is_sealed() else self.text_edit.check_marks.progress_label()
-        ios_pill = self.is_ios_look() and not self._is_rolled_up and bool(text)
-        key = (text, ios_pill)
+        ios_pill = self.is_ios_look() and bool(text)
+        key = (text, ios_pill, self._is_rolled_up)
         if key != getattr(self, '_progress_key', None) or self.lbl_progress.isHidden() == bool(text):
             self._progress_key = key
             ink = self._memo_theme_palette()['text']
@@ -183,15 +183,21 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
             if ios_pill:                                  # iOS: 목록 아이콘 + 숫자, 노란 알약 (흑백은 회색)
                 from ui import ios_icons
                 colors = modern_style.app_colors(self.memo_window_get_settings())
-                back = modern_style.rgba(ink, 0.10) if colors["neo"] else "rgba(255, 204, 0, 0.45)"
-                shown = ios_icons.img_tag("list", ink, 12) + "&nbsp;" + text.split(" ", 1)[-1]
+                # 접은 캡슐은 메모 색 위에 놓이므로 회색, 펼친 메모는 노랑 (흑백은 늘 회색)
+                back = modern_style.rgba(ink, 0.10) if colors["neo"] or self._is_rolled_up else "rgba(255, 204, 0, 0.45)"
+                shown = ios_icons.img_tag("checklist", ink, 13) + "&nbsp;" + text.split(" ", 1)[-1]
                 self.lbl_progress.setTextFormat(Qt.TextFormat.RichText)
             else:
                 shown = text
                 self.lbl_progress.setTextFormat(Qt.TextFormat.PlainText)
+            if ios_pill:                                  # 알약: 높이 22, 끝이 완전히 둥글게
+                self.lbl_progress.setFixedHeight(22)
+            else:
+                self.lbl_progress.setMinimumHeight(0)
+                self.lbl_progress.setMaximumHeight(16777215)
             self.lbl_progress.setStyleSheet(
-                f"color: {ink}; background: {back}; padding: 1px 8px; font-size: 8.5pt; "
-                f"border-radius: {modern_style.r(10)}; "
+                f"color: {ink}; background: {back}; padding: {'0 9px' if ios_pill else '1px 8px'}; font-size: 8.5pt; "
+                f"border-radius: {'11px' if ios_pill else modern_style.r(10)}; "
                 f"font-weight: 700; font-family: {modern_style.UI_FONT};")
             self.lbl_progress.setText(shown)
             self.lbl_progress.setVisible(bool(text))

@@ -145,7 +145,7 @@ class CheckMarks:
                     line = layout.lineAt(n)
                     start = origin.x() + line.x()
                     if n == 0:
-                        start = max(start, rect.right() + 5)
+                        start = max(start, rect.right() + (8 if round_boxes else 5))   # 원은 조금 커서 더 띄움
                     end = origin.x() + line.x() + line.naturalTextWidth()
                     y = int(origin.y() + line.y() + line.height() / 2) + 1
                     if end > start:

@@ -124,10 +124,9 @@ class _Row(QWidget):
             label = f"{done}/{total}" if total else ""
             if label:
                 p = QLabel(label)
-                fill = modern_style.rgba(NOTES_YELLOW, 0.35) if not colors["neo"] else modern_style.rgba(ink, 0.10)
-                p.setStyleSheet(f"background: {fill}; color: {ink}; border-radius: 9px; padding: 1px 8px; "
-                                f"font-size: 8.5pt; font-weight: 700;")
-                top.addWidget(p)
+                p.setObjectName("Pill")                  # 둥근 알약: 모양은 화면 스타일시트(QLabel#Pill)
+                p.setFixedHeight(20)
+                top.addWidget(p, 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addLayout(top)
         when = when_short(m, now)
         second = QLabel(f"<b>{when}</b>&nbsp;&nbsp;<span style='color:{muted}'>{_esc(first_lines(m))}</span>")
@@ -316,8 +315,10 @@ class IosExplorerView(QFrame):
         self.body.setReadOnly(True)
         self.body.setFrameShape(QFrame.Shape.NoFrame)
         lay.addWidget(self.body, 1)
-        self.tags = QLabel("")
-        self.tags.setTextFormat(Qt.TextFormat.RichText)
+        self.tags = QWidget()                            # 태그 칩 줄 (둥근 칩, 칩마다 QLabel#Chip)
+        self.tags_l = QHBoxLayout(self.tags)
+        self.tags_l.setContentsMargins(0, 0, 0, 0)
+        self.tags_l.setSpacing(6)
         lay.addWidget(self.tags)
         return col
 
@@ -476,7 +477,7 @@ class IosExplorerView(QFrame):
             self.meta.setText("")
             self.title.setText("")
             self.body.clear()
-            self.tags.setText("")
+            self._set_tags([])
             return
         m = self.memo
         at = _parse(m.get('updated_at', ''))
@@ -502,8 +503,7 @@ class IosExplorerView(QFrame):
         self.body.setPlainText(text)
         self._space_lines()
         tags = [] if sealed(m) else sorted(extract_hashtags(str(m.get('content', ''))))
-        self.tags.setText(" ".join(f"<span style='background:{self._chip_bg()}; font-size:9pt; font-weight:700;'>&nbsp;#{_esc(t)}&nbsp;</span>&nbsp;"
-                                   for t in tags))
+        self._set_tags(tags)
         # 탐색기의 미리보기 기능(복사 등)도 이 메모를 가리키게
         self.ex._previewed_id = m.get('id')
 
@@ -519,6 +519,19 @@ class IosExplorerView(QFrame):
     def _ink(self) -> tuple:
         settings = self.ex.ui_manager.sync_manager.settings
         return modern_style.app_palette(settings)[1], modern_style.app_colors(settings)["ink"]
+
+    def _set_tags(self, tags: List[str]) -> None:
+        while self.tags_l.count():
+            item = self.tags_l.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for t in tags:
+            chip = QLabel("#" + t)
+            chip.setObjectName("Chip")
+            chip.setFixedHeight(22)
+            self.tags_l.addWidget(chip)
+        self.tags_l.addStretch()
+        self.tags.setVisible(bool(tags))
 
     def _chip_bg(self) -> str:
         c = modern_style.app_colors(self.ex.ui_manager.sync_manager.settings)
@@ -669,6 +682,7 @@ class IosExplorerView(QFrame):
         line = modern_style.rgba(ink, 0.10)
         font = modern_style.UI_FONT
         card = pal['card']
+        chip = modern_style.rgba(ink, 0.10) if mono else modern_style.rgba(NOTES_YELLOW, 0.40)
         self.setStyleSheet(f"""
             QFrame#IosExplorer {{ background: transparent; }}
             QFrame#IosExplorer QLabel {{ color: {ink}; font-family: {font}; background: transparent; }}
@@ -694,6 +708,10 @@ class IosExplorerView(QFrame):
             QListWidget#IosList::item:hover:!selected {{ background: {hover}; }}
             QListWidget#IosList::item:disabled {{ color: {ink}; font-weight: 700; font-size: 10.5pt; padding: 10px 4px 2px 4px; }}
             QLabel#Heading {{ font-size: 19pt; font-weight: 800; }}
+            QFrame#IosExplorer QLabel#Pill {{ background: {chip}; border-radius: 10px; padding: 0 8px;
+                font-size: 8.5pt; font-weight: 700; }}
+            QFrame#IosExplorer QLabel#Chip {{ background: {chip}; border-radius: 11px; padding: 0 9px;
+                font-size: 9pt; font-weight: 700; }}
             QLabel#BigTitle {{ font-size: 20pt; font-weight: 800; }}
             QLabel#Muted {{ color: {muted}; font-size: 9pt; }}
             QLabel#NavHead {{ color: {muted}; font-size: 9pt; }}

@@ -1,4 +1,4 @@
-"""iOS 디자인에서 쓰는 가는 선 아이콘.
+"""iOS 디자인에서 쓰는 가는 선 아이콘. (모양 일부는 Lucide 아이콘, ISC 라이선스)
 
 시안에서 그린 모양 그대로(24×24 격자, 선 굵기 1.8, 끝 둥글게)를 코드로 갖고 있다가
 원하는 색·크기의 QIcon / QPixmap 으로 만들어 줍니다. 파일이 따로 필요 없습니다.
@@ -11,23 +11,26 @@ from PyQt6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
 
 PATHS: Dict[str, str] = {
-    "pin": "M12 17v5M8 3h8l-1 6 3 3H6l3-3z",
-    "pin_on": "M12 17v5M8 3h8l-1 6 3 3H6l3-3z",
+    "pin": "M12 17v5M9 10.76a2 2 0 01-1.11 1.79l-1.78.9A2 2 0 005 15.24V16a1 1 0 001 1h12a1 1 0 001-1v-.76a2 2 0 00-1.11-1.79l-1.78-.9A2 2 0 0115 10.76V7a1 1 0 011-1 2 2 0 000-4H8a2 2 0 000 4 1 1 0 011 1z",
+    "pin_on": "M12 17v5M9 10.76a2 2 0 01-1.11 1.79l-1.78.9A2 2 0 005 15.24V16a1 1 0 001 1h12a1 1 0 001-1v-.76a2 2 0 00-1.11-1.79l-1.78-.9A2 2 0 0115 10.76V7a1 1 0 011-1 2 2 0 000-4H8a2 2 0 000 4 1 1 0 011 1z",
     "up": "M6 15l6-6 6 6",
     "down": "M6 9l6 6 6-6",
     "more": "M5 12h.01M12 12h.01M19 12h.01",
     "check": "M5 12.5l4.5 4.5L19 7",
     "list": "M10 6h10M10 12h10M10 18h10M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17",
+    # 체크리스트: 본문의 둥근 체크 상자처럼 원 3개(첫째는 체크됨) + 줄
+    "checklist": ("M2.5 6a3 3 0 106 0 3 3 0 10-6 0M4.1 6.1l1 1 1.7-2.1M2.5 15.5a3 3 0 106 0 3 3 0 10-6 0"
+                  "M12 6h9M12 15.5h9"),
     "bullet": "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
     "indent": "M3 5h18M10 10h11M10 15h11M3 19h18M3 9.5l3 2.5-3 2.5",
     "outdent": "M3 5h18M10 10h11M10 15h11M3 19h18M6 9.5l-3 2.5 3 2.5",
-    "bell": "M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 003.4 0",
+    "bell": "M6 9a6 6 0 0112 0v4.5l2 2.5H4l2-2.5zM10 19.5a2 2 0 004 0",
     "lock": "M6 11h12v10H6zM8 11V7a4 4 0 018 0v4",
     "unlock": "M6 11h12v10H6zM8 11V7a4 4 0 017.7-1.5",
     "code": "M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14",
     "copy": "M9 9h11v11H9zM5 15H4V4h11v1",
     "search": "M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4",
-    "folder": "M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z",
+    "folder": "M3 6.5A1.5 1.5 0 014.5 5h4.3l2 2.2h8.7A1.5 1.5 0 0121 8.7v9.8a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 18.5zM3 10h18",
     "star": "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
     "trash": "M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3",
     "new": "M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z",
@@ -67,11 +70,13 @@ def _split(color: str) -> Tuple[str, float]:
     return c.name(), c.alphaF()
 
 
-def _svg(name: str, color: str) -> bytes:
+def _svg(name: str, color: str, size: int = 16) -> bytes:
     d = PATHS.get(name, "")
     hex_color, alpha = _split(color)
     fill = hex_color if name in FILLED else "none"
-    width = "3.2" if name == "more" else "1.8"
+    # 작게 그릴수록 선을 굵게: 24칸 격자의 1.8 은 11px 에서 0.8px 이 되어 흐리게 뭉개짐
+    base = 2.6 if size <= 12 else 2.2 if size <= 16 else 1.8
+    width = f"{base * 1.8:.1f}" if name == "more" else f"{base:.1f}"
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{d}" fill="{fill}" stroke="{hex_color}" '
             f'opacity="{alpha:.3f}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/></svg>').encode()
 
@@ -84,7 +89,7 @@ def pixmap(name: str, color: str, size: int = 16) -> QPixmap:
     side = max(1, int(round(size * scale)))
     pm = QPixmap(side, side)
     pm.fill(Qt.GlobalColor.transparent)
-    renderer = QSvgRenderer(QByteArray(_svg(name, color)))
+    renderer = QSvgRenderer(QByteArray(_svg(name, color, size)))
     painter = QPainter(pm)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     renderer.render(painter, QRectF(0, 0, side, side))

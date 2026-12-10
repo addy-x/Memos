@@ -30,21 +30,36 @@ def apply_memo(w: Any) -> None:
     pinned = w.memo_data.get('is_pinned', False)
     # 고정된 메모는 원을 강조색으로 옅게 칠합니다. (흑백은 글자색)
     w.btn_pin.setStyleSheet(_circle_button(ink, rgba(c["strong"], 0.30) if pinned else gray))
-    # 서식 캡슐: 본문 위에 떠 있는 밝은(다크는 어두운) 알약
-    pill = "rgba(44, 44, 46, 0.95)" if c["dark"] else "rgba(255, 255, 255, 0.92)"
-    w.fmt_widget.setStyleSheet(
-        f"QFrame#FormatBar {{ background: {pill}; border: 1px solid {rgba(ink, 0.08)}; border-radius: 18px; }}")
-    plain = (f"QPushButton {{ border: none; color: {ink}; background: transparent; border-radius: 14px; font-size: 11pt; }} "
-             f"QPushButton:hover {{ background: {rgba(ink, 0.10)}; }}")
-    for btn in (w.btn_fmt_bell, w.btn_fmt_lock, w.btn_fmt_more):
-        btn.setStyleSheet(plain)
+    _glass_capsule(w, ink, c["dark"])
     # 서식 버튼(apply_memo_toolbar)은 위의 Modern 함수가 불러 이 파일의 것으로 그려집니다.
+
+
+def _glass_capsule(w: Any, ink: str, dark: bool) -> None:
+    """서식 캡슐: 메모 바탕이 비치는 반투명 유리 알약 + 밝은 테두리 + 그림자(그림자는 memo_apply)."""
+    glass = "rgba(44, 44, 46, 0.62)" if dark else "rgba(255, 255, 255, 0.58)"
+    edge = "rgba(255, 255, 255, 0.10)" if dark else "rgba(255, 255, 255, 0.85)"
+    w.fmt_widget.setStyleSheet(
+        f"QFrame#FormatBar {{ background: {glass}; border: 1px solid {edge}; border-radius: 22px; }} "
+        f"QFrame#FormatSep {{ background: {rgba(ink, 0.16)}; border: none; }}")
+    round_btn = (f"QPushButton {{ border: none; color: {ink}; background: transparent; border-radius: 17px; "
+                 f"font-size: 11pt; font-weight: 700; font-family: {modern_style.UI_FONT}; padding: 0; }} "
+                 f"QPushButton:hover {{ background: {rgba(ink, 0.10)}; }} "
+                 f"QPushButton:pressed {{ background: {rgba(ink, 0.18)}; }}")
+    for btn in (w.btn_bullet, w.btn_indent, w.btn_toggle_sub_fmt, w.btn_fmt_bell, w.btn_fmt_lock, w.btn_fmt_more):
+        btn.setStyleSheet(round_btn)
+    # 커서가 체크리스트 줄에 있으면 체크 버튼을 옅게 칠해 '지금 켜져 있음'을 보여 줌 (컬러는 노랑, 흑백은 회색)
+    from ui import checklist
+    on = checklist.box_index(w.text_edit.textCursor().block().text()) >= 0
+    tint = rgba(ink, 0.14) if modern_style.is_ink(w.memo_window_get_settings()) else "rgba(255, 204, 0, 0.45)"
+    w.btn_check.setStyleSheet(round_btn.replace("background: transparent;", f"background: {tint};", 1) if on else round_btn)
 
 
 def apply_memo_toolbar(w: Any) -> None:
     """서식 버튼: 동그란 버튼. 켜진 굵게·기울임 등은 강조색(흑백은 글자색)으로 채운 원."""
     modern_style.apply_memo_toolbar.__wrapped__(w)
-    ink = memo_colors(w)["ink"]
+    c = memo_colors(w)
+    ink = c["ink"]
+    _glass_capsule(w, ink, c["dark"])
     w.btn_reminder.setStyleSheet(
         f"QPushButton {{ border: none; border-radius: 12px; background: {rgba(ink, 0.08)}; color: {ink}; "
         f"font-size: 8.5pt; font-weight: 600; padding: 0 8px; font-family: {modern_style.UI_FONT}; }} "
