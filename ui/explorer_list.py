@@ -5,7 +5,6 @@
 from core import reminders
 from ui import checklist
 from ui import modern_style
-from ui.explorer_ios import SUBTITLE_ROLE, subtitle
 from core import folders
 import datetime
 from typing import Any, Dict, List
@@ -197,8 +196,7 @@ class ExplorerListMixin:
         # 동기화가 끝나거나 열어 둔 메모가 저장되어 목록이 다시 그려져도, 체크해 둔 것은 그대로 둡니다.
         self._remember_checked()
         self.table.setRowCount(0)
-        row_h = self.row_height()
-        two_lines = self.is_three_columns()
+        row_h = max(38, int(self.ui_font_pt * 3.2))
         is_dark = self.ui_manager.sync_manager.settings.get('app_theme', 'white') == "dark"
         items = self.filtered_memos[(self.current_page - 1) * 10 : self.current_page * 10]
         for m in items:
@@ -211,14 +209,13 @@ class ExplorerListMixin:
             c.setCheckState(Qt.CheckState.Checked if m.get('id') in self._checked_ids else Qt.CheckState.Unchecked)
             self.table.setItem(r, 0, c)
             self.table.setCellWidget(r, 1, QWidget() if self.is_trash_mode else self._favorite_cell(m))
-            title = self._title_item(m, is_dark)
-            if two_lines:
-                title.setData(SUBTITLE_ROLE, subtitle(m))
-            self.table.setItem(r, 2, title)
+            self.table.setItem(r, 2, self._title_item(m, is_dark))
             self.table.setItem(r, 3, self._date_item(m))
             self.table.setCellWidget(r, 4, self._protect_cell(m, is_dark))
 
         self.p_l.setText(f"{self.current_page} / {max(1, (len(self.filtered_memos) + 9) // 10)}")
+        if getattr(self, 'ios_view', None) is not None and self.ios_view.isVisibleTo(self):
+            self.ios_view.render()                       # iOS 디자인: 3단 화면을 같은 목록으로 다시 그림
         self.shortcut_font_refresh()
         modern_style.apply_explorer_table(self)
 

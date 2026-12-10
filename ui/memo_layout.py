@@ -7,7 +7,7 @@ from ui.memo_editor import MemoTextEdit
 from ui.wheel_guard import guard_wheel
 from ui.overlay import LockOverlay
 from typing import Any
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLineEdit, QLabel, QComboBox, QSizeGrip, QFontComboBox, QCompleter
+from PyQt6.QtWidgets import QFrame, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLineEdit, QLabel, QComboBox, QSizeGrip, QFontComboBox, QCompleter
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import QFont, QIntValidator
 
@@ -59,7 +59,7 @@ class MemoLayoutMixin:
         # 글꼴 줄은 서식 줄 위에 엽니다. 아래에 열면 서식 줄의 버튼들이 위로 밀려 올라가 자리가 바뀝니다.
         cc_layout.addWidget(self.sub_fmt_widget)
         # 서식 줄은 위젯에 담아 둡니다. iOS 디자인에서는 이 위젯을 캡슐 모양으로 칠합니다.
-        self.fmt_widget = QWidget()
+        self.fmt_widget = QFrame()
         self.fmt_widget.setObjectName("FormatBar")
         self.fmt_widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)    # 스타일시트 바탕이 칠해지게
         self.fmt_widget.setLayout(self.fmt_bar)
@@ -73,6 +73,16 @@ class MemoLayoutMixin:
         """제목 줄: 제목 칸과 자물쇠, 코드 언어, 체크리스트 진행, 고정·접기·닫기 버튼."""
         ctrl = QHBoxLayout()
         ctrl.setSpacing(6)
+        self.title_row = ctrl
+
+        # iOS 디자인에서만: 제목 줄 왼쪽의 작은 '폴더 · 고친 때' (제목은 그 아래 줄에 크게)
+        self.lbl_meta = QLabel("")
+        self.lbl_meta.hide()
+        ctrl.addWidget(self.lbl_meta)
+        # iOS 디자인의 접은 메모(캡슐)에서만: 메모 색을 진하게 한 점
+        self.lbl_dot = QLabel("●")
+        self.lbl_dot.hide()
+        ctrl.addWidget(self.lbl_dot)
 
         # 📌 제목 레이블 (압정 영역 직전까지 확장)
         self.title_edit = QLineEdit()
@@ -224,6 +234,21 @@ class MemoLayoutMixin:
         self.btn_reminder.clicked.connect(self.edit_reminder)
         self.btn_reminder.hide()
         self.fmt_bar.addWidget(self.btn_reminder)
+        # iOS 디자인의 서식 캡슐에서만 보이는 버튼: 알림 · 암호 · 나머지 메뉴
+        self.btn_fmt_bell = QPushButton("🔔")
+        self.btn_fmt_bell.setToolTip("알림 (Ctrl+R)")
+        self.btn_fmt_bell.clicked.connect(self.edit_reminder)
+        self.btn_fmt_lock = QPushButton("🔒")
+        self.btn_fmt_lock.setToolTip("암호")
+        self.btn_fmt_lock.clicked.connect(self.show_lock_menu)
+        self.btn_fmt_more = QPushButton("⋯")
+        self.btn_fmt_more.setToolTip("메뉴 (굵게·기울임·번호 목록 등은 단축키로)")
+        self.btn_fmt_more.clicked.connect(lambda: self.show_menu(QPoint(0, -4)))
+        for b in (self.btn_fmt_bell, self.btn_fmt_lock, self.btn_fmt_more):
+            b.setFixedSize(30, 28)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.hide()
+            self.fmt_bar.addWidget(b)
 
     def _build_font_bar(self) -> None:
         """글꼴 줄: 글꼴, 글자 크기, 글자색, 형광펜."""

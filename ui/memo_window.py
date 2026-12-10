@@ -188,7 +188,10 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
         """서식 줄 오른쪽의 알림 표시를 지금 알림에 맞춥니다."""
         text = reminders.describe(self.memo_data.get('reminder'))
         self.btn_reminder.setToolTip("알림: " + text + " (눌러서 바꾸기)" if text else "")
-        self.btn_reminder.setVisible(bool(text) and not self._is_rolled_up)
+        # iOS 디자인은 알림 시각을 제목 줄의 '폴더 · 시각' 옆에 보여 주므로 서식 줄의 표시는 숨김
+        self.btn_reminder.setVisible(bool(text) and not self._is_rolled_up and not self.is_ios_look())
+        if self.is_ios_look() and hasattr(self, 'lbl_meta') and self.lbl_meta.isVisibleTo(self):
+            self.lbl_meta.setText(self._meta_text())
         if not text:
             self.btn_reminder.setText("")
             return

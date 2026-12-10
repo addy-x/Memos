@@ -472,9 +472,14 @@ def app_colors(settings: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+IOS_CHECK = "#FFCC00"            # iOS(컬러) 체크 표시의 채움색 (iOS 메모 앱의 노랑)
+
+
 def check_colors(colors: Dict[str, Any]) -> Dict[str, Any]:
     """체크 상자에 쓸 색. (CheckMarks 가 받는 형식: 테두리·글자색, 채움색, 체크 표시색, 바탕이 어두운지)"""
     tick = "#1C1C1E" if colors["neo"] and colors["dark"] else "#FFFFFF"
+    if colors.get("ios") and not colors["neo"]:
+        return {"ink": colors["ink"], "fill": IOS_CHECK, "tick": "#1C1C1E", "dark": colors["dark"], "round": True}   # iOS 메모의 노란 체크
     return {"ink": colors["ink"], "fill": colors["strong"], "tick": tick, "dark": colors["dark"],
             "round": bool(colors.get("ios"))}
 

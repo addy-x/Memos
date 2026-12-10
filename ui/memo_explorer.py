@@ -106,7 +106,7 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
     PAGE_SIZE = 10                       # 목록 한 쪽에 보이는 메모 수
 
     def shortcut_font_refresh(self) -> None:
-        row_h = self.row_height()
+        row_h = max(38, int(self.ui_font_pt * 3.2))
         self.table.verticalHeader().setDefaultSectionSize(row_h)
         for row in range(self.table.rowCount()):
             self.table.setRowHeight(row, row_h)
@@ -197,8 +197,13 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         self.folder_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.folder_list.customContextMenuRequested.connect(self._show_sidebar_menu)
         bg_outer.addWidget(self.folder_list)
-        bg_l = QVBoxLayout()
-        bg_outer.addLayout(bg_l, 1)
+        # 탐색기 본래 화면(제목 줄·목록 표·미리보기·버튼 줄). iOS 디자인에서는 이것 대신 ios_view 를 보여 줍니다.
+        self.classic_box = QWidget()
+        bg_l = QVBoxLayout(self.classic_box)
+        bg_l.setContentsMargins(0, 0, 0, 0)
+        bg_l.setSpacing(self.SIDEBAR_GAP)            # 예전처럼 바깥 줄과 같은 간격
+        bg_outer.addWidget(self.classic_box, 1)
+        self.ios_view = None                     # 처음 iOS 디자인을 고를 때 만듦
         main_l.addWidget(self.bg)
 
         # 📌 제목 줄: 왼쪽에 [폴더][라이트/다크], 정가운데에 Memos, 오른쪽 끝에 창 버튼(고정 / ─ / □ / ✕)
@@ -295,9 +300,10 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         self.btn_app_theme.setText(" 라이트" if is_dark else " 다크")
         self.update_icons()
         self._apply_font_scale()                         # 앱 글꼴이 바뀌었을 수 있음
-        self.apply_explorer_arrangement()                # 디자인이 바뀌었으면 배치도 (iOS 는 3단)
+        self.apply_explorer_arrangement()                # 디자인이 바뀌었으면 화면도 (iOS 는 3단)
         modern_style.apply_explorer(self)
-        self.style_ios_columns()
+        if self.ios_view is not None:
+            self.ios_view.apply_style()
 
 
     def wheelEvent(self, event: Any) -> None:

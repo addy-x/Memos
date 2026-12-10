@@ -30,9 +30,14 @@ def apply_memo(w: Any) -> None:
     pinned = w.memo_data.get('is_pinned', False)
     # 고정된 메모는 원을 강조색으로 옅게 칠합니다. (흑백은 글자색)
     w.btn_pin.setStyleSheet(_circle_button(ink, rgba(c["strong"], 0.30) if pinned else gray))
+    # 서식 캡슐: 본문 위에 떠 있는 밝은(다크는 어두운) 알약
+    pill = "rgba(44, 44, 46, 0.95)" if c["dark"] else "rgba(255, 255, 255, 0.92)"
     w.fmt_widget.setStyleSheet(
-        f"QWidget#FormatBar {{ background: {rgba(ink, 0.05)}; border: 1px solid {rgba(ink, 0.10)}; "
-        f"border-radius: 17px; }}")
+        f"QFrame#FormatBar {{ background: {pill}; border: 1px solid {rgba(ink, 0.08)}; border-radius: 18px; }}")
+    plain = (f"QPushButton {{ border: none; color: {ink}; background: transparent; border-radius: 14px; font-size: 11pt; }} "
+             f"QPushButton:hover {{ background: {rgba(ink, 0.10)}; }}")
+    for btn in (w.btn_fmt_bell, w.btn_fmt_lock, w.btn_fmt_more):
+        btn.setStyleSheet(plain)
     # 서식 버튼(apply_memo_toolbar)은 위의 Modern 함수가 불러 이 파일의 것으로 그려집니다.
 
 

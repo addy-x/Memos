@@ -132,7 +132,7 @@ class CheckMarks:
                     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
                     painter.setPen(Qt.PenStyle.NoPen)
                     painter.setBrush(fill)
-                    painter.drawEllipse(QRectF(rect).adjusted(-0.5, -0.5, 0.5, 0.5))
+                    painter.drawEllipse(QRectF(rect).adjusted(-1.5, -1.5, 1.5, 1.5))     # 원은 네모보다 조금 크게
                     painter.setBrush(Qt.BrushStyle.NoBrush)
                 else:
                     painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
@@ -160,7 +160,7 @@ class CheckMarks:
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
                 painter.setPen(QPen(box_outline, max(1.2, rect.height() / 12)))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawEllipse(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5))
+                painter.drawEllipse(QRectF(rect).adjusted(-1, -1, 1, 1))
             elif index >= 0:
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
                 painter.setPen(QPen(box_outline, max(1, rect.height() // 16)))
