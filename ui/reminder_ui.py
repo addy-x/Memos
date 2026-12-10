@@ -2,8 +2,8 @@
 from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from PyQt6.QtCore import QDate, Qt, pyqtSignal
-from PyQt6.QtGui import QGuiApplication, QIntValidator
+from PyQt6.QtCore import QDate, QRectF, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QGuiApplication, QIntValidator
 from PyQt6.QtWidgets import (
     QCalendarWidget, QCheckBox, QComboBox, QDateEdit, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QVBoxLayout, QWidget,
@@ -84,6 +84,7 @@ class TimeInput(QWidget):
         row.addWidget(self.minute)
         row.addStretch(1)
         self.check_24h = QCheckBox("24시간")
+        self.check_24h.setProperty("role", "switch")      # iOS 디자인에서만 스위치 모양 (한 줄짜리 설정)
         self.check_24h.setChecked(use_24h)
         self.check_24h.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.check_24h.setToolTip("켜면 0~23시로, 끄면 오전/오후로 나눠 적습니다")
@@ -149,6 +150,95 @@ class TimeInput(QWidget):
             self.btn_pm.setVisible(not use_24h)
         self.format_changed.emit(use_24h)
         self.changed.emit()
+
+
+def _bell(text: str) -> str:
+    """제목 앞의 ⏰ — iOS 디자인에서는 이모지를 쓰지 않습니다."""
+    return text if modern_style.is_ios(live_settings.current()) else "⏰ " + text
+
+
+class RoundCalendar(QCalendarWidget):
+    """iOS 디자인의 달력. 칸을 모두 직접 그립니다: 고른 날은 강조색 원, 오늘은 강조색 굵은 글자, 다른 달은 흐리게.
+    위 줄은 '2026년 12월' 과 ‹ › 만 둡니다."""
+
+    def __init__(self, accent: str, on_accent: str, ink: str, back: str) -> None:
+        super().__init__()
+        from PyQt6.QtCore import QLocale, QSize
+        from PyQt6.QtGui import QTextCharFormat
+        from PyQt6.QtWidgets import QToolButton
+        from ui import ios_icons
+        self.accent, self.on_accent, self.ink, self.back = QColor(accent), QColor(on_accent), QColor(ink), QColor(back)
+        self.setLocale(QLocale(QLocale.Language.Korean, QLocale.Country.SouthKorea))
+        self.setFirstDayOfWeek(Qt.DayOfWeek.Sunday)
+        self.setGridVisible(False)
+        self.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
+        self.setHorizontalHeaderFormat(QCalendarWidget.HorizontalHeaderFormat.SingleLetterDayNames)
+        muted = QColor(self.ink)
+        muted.setAlphaF(0.45)
+        head = QTextCharFormat()
+        head.setForeground(muted)
+        head.setBackground(self.back)
+        self.setHeaderTextFormat(head)
+        # 날짜 칸은 paintCell 이 그리므로 요일 서식은 위 요일 글자에만 쓰입니다. 주말도 다른 요일과 같은 흐린 색으로.
+        for day in (Qt.DayOfWeek.Saturday, Qt.DayOfWeek.Sunday):
+            self.setWeekdayTextFormat(day, head)
+        self.setMinimumHeight(250)
+        nav = self.findChild(QWidget, "qt_calendar_navigationbar")
+        if nav is not None:
+            nav.setStyleSheet(f"background: {self.back.name()};")
+        for name, icon in (("qt_calendar_prevmonth", "chev_left"), ("qt_calendar_nextmonth", "chev_right")):
+            btn = self.findChild(QToolButton, name)
+            if btn is not None:
+                btn.setIcon(ios_icons.icon(icon, accent, 18))
+                btn.setIconSize(QSize(18, 18))
+        # 위 줄 제목: Qt 기본은 '12월 2026' 이라 숨기고 '2026년 12월' 글자를 같은 자리에 둡니다.
+        from PyQt6.QtWidgets import QLabel
+        self.page_title = QLabel()
+        self.page_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.page_title.setStyleSheet(f"color: {self.ink.name()}; font-weight: 800; font-size: 11pt; background: transparent;")
+        month_btn = self.findChild(QToolButton, "qt_calendar_monthbutton")
+        nav_layout = nav.layout() if nav is not None else None
+        if month_btn is not None and nav_layout is not None:
+            nav_layout.insertWidget(nav_layout.indexOf(month_btn), self.page_title)
+            for name in ("qt_calendar_monthbutton", "qt_calendar_yearbutton"):
+                btn = self.findChild(QToolButton, name)
+                if btn is not None:
+                    btn.hide()
+        self.currentPageChanged.connect(self._show_page)
+        self._show_page(self.yearShown(), self.monthShown())
+        view = self.findChild(QWidget, "qt_calendar_calendarview")
+        if view is not None:
+            view.setStyleSheet(f"background: {self.back.name()}; selection-background-color: {self.back.name()};"
+                               f" outline: none; border: none;")
+
+    def _show_page(self, year: int, month: int) -> None:
+        self.page_title.setText(f"{year}년 {month}월")
+
+    def paintCell(self, painter: Any, rect: Any, date: Any) -> None:
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing, True)
+        painter.fillRect(rect, self.back)                # 기본 선택 칸(네모)을 덮음
+        font = painter.font()
+        selected = date == self.selectedDate()
+        today = date == QDate.currentDate()
+        if selected:
+            side = min(rect.width(), rect.height()) - 6
+            circle = QRectF(rect.center().x() - side / 2 + 0.5, rect.center().y() - side / 2 + 0.5, side, side)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(self.accent)
+            painter.drawEllipse(circle)
+            color = self.on_accent
+        elif today:
+            color = self.accent
+        else:
+            color = QColor(self.ink)
+            if date.month() != self.monthShown():
+                color.setAlphaF(0.32)
+        font.setBold(selected or today)
+        painter.setFont(font)
+        painter.setPen(color)
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, str(date.day()))
+        painter.restore()
 
 
 class ReminderForm(QWidget):
@@ -223,10 +313,104 @@ class ReminderForm(QWidget):
 
         self._build_buttons(current, layout)
 
+        self.seg_box = None
+        if modern_style.is_ios(live_settings.current()):
+            self._ios_layout(layout)
         for signal in (self.repeat_check.toggled, self.repeat.currentIndexChanged, self.cron.textChanged,
                        self.date.dateChanged, self.time.changed):
             signal.connect(self._refresh)
         self._refresh()
+
+    # ── iOS 디자인: 같은 입력 칸을 시안의 시트 모양으로 다시 놓음 ─────────────────
+    def _ios_layout(self, layout: Any) -> None:
+        """빠른 선택(알약) → [달력 + 시간] 카드 → [반복 스위치 + 방식 + 요일] 카드 → 확인. 입력 칸 자체는 그대로."""
+        from ui import ios_icons
+        settings = live_settings.current()
+        colors = modern_style.app_colors(settings)
+        pal, dark = modern_style.app_palette(settings)
+        ink, accent = colors["ink"], (colors["ink"] if colors["neo"] else pal['accent'])
+        muted = modern_style.ios_muted(ink, QColor(ink).lightness() > 128)
+
+        def icon_label(name: str, text: str) -> QWidget:
+            box = QWidget()
+            row = QHBoxLayout(box)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(8)
+            pic = QLabel()
+            pic.setPixmap(ios_icons.pixmap(name, muted, 18))
+            row.addWidget(pic)
+            row.addWidget(QLabel(f"<b>{text}</b>"))
+            return box
+
+        # 날짜: 펼쳐 둔 달력 (고른 날은 강조색 원). 날짜 칸은 숨기고 서로 맞춰 둠
+        self.date_label.hide()
+        self.date.hide()
+        back = QColor(pal['card'])                       # 카드 바탕(글자색 7%를 얹은 색)을 불투명하게 계산
+        tint = QColor(ink)
+        back = QColor(int(back.red() * 0.93 + tint.red() * 0.07), int(back.green() * 0.93 + tint.green() * 0.07),
+                      int(back.blue() * 0.93 + tint.blue() * 0.07)).name()
+        self.calendar = RoundCalendar(accent, "#FFFFFF" if not colors["neo"] else pal['bg'], ink, back)
+        self.calendar.setSelectedDate(self.date.date())
+        self.calendar.selectionChanged.connect(lambda: self.date.setDate(self.calendar.selectedDate()))
+        self.date.dateChanged.connect(lambda d: self.calendar.setSelectedDate(d) if self.calendar.selectedDate() != d else None)
+        card = QWidget()
+        card.setObjectName("IosCard")
+        card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        card_l = QVBoxLayout(card)
+        card_l.setContentsMargins(10, 8, 10, 10)
+        card_l.addWidget(self.calendar)
+        once = self.once_box.layout()
+        quick = once.itemAt(1).layout() if once.count() > 1 else None
+        if quick is not None:                            # 빠른 선택을 맨 위로
+            once.removeItem(quick)
+            once.insertLayout(0, quick)
+        once.addWidget(card)
+
+        # 시간: 카드 한 줄 (시계 아이콘 · 시간 ··· 입력)
+        self.time_box.setObjectName("IosCard")
+        self.time_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.time_box.layout().setContentsMargins(12, 8, 12, 8)
+        self.time_box.layout().insertWidget(0, icon_label("clock", "시간"))
+        layout.removeWidget(self.time_box)
+        layout.insertWidget(layout.indexOf(self.once_box) + 1, self.time_box)
+
+        # 반복: 카드 한 줄 (반복 아이콘 · 반복 ··· 스위치) + 아래에 방식 고르기(조각 단추)
+        self.repeat_row_box.setObjectName("IosCard")
+        self.repeat_row_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        row = self.repeat_row_box.layout()
+        row.setContentsMargins(12, 8, 12, 8)
+        row.insertWidget(0, icon_label("repeat", "반복"))
+        self.repeat_check.setText("")
+        self.repeat.hide()
+        row.addStretch(1)
+        row.removeWidget(self.repeat_check)
+        row.addWidget(self.repeat_check)
+        self.seg_box = QWidget()
+        self.seg_box.setObjectName("IosSeg")
+        self.seg_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        seg = QHBoxLayout(self.seg_box)
+        seg.setContentsMargins(3, 3, 3, 3)
+        seg.setSpacing(2)
+        self.seg_buttons = []
+        for i, short in enumerate(("매일", "평일", "매주", "매월", "크론")):
+            b = QPushButton(short)
+            b.setCheckable(True)
+            b.setAutoDefault(False)
+            b.setProperty("role", "seg")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda checked, n=i: self.repeat.setCurrentIndex(n))
+            seg.addWidget(b, 1)
+            self.seg_buttons.append(b)
+        layout.insertWidget(layout.indexOf(self.repeat_row_box) + 1, self.seg_box)
+        self.weekday_box.layout().setSpacing(6)
+        self.ok_button.setText("알림 설정")
+
+    def _sync_segments(self) -> None:
+        if not self.seg_box:
+            return
+        self.seg_box.setVisible(self.repeat_check.isChecked())
+        for i, b in enumerate(self.seg_buttons):
+            b.setChecked(i == self.repeat.currentIndex())
 
     def _build_once_box(self, layout: Any, now: Any) -> None:
         """한 번 울리는 알림: 날짜와 빠른 선택 버튼."""
@@ -236,7 +420,8 @@ class ReminderForm(QWidget):
         once.setSpacing(8)
         date_row = QHBoxLayout()
         date_row.setSpacing(10)
-        date_row.addWidget(QLabel("날짜"))
+        self.date_label = QLabel("날짜")
+        date_row.addWidget(self.date_label)
         self.date = QDateEdit()
         self.date.setCalendarPopup(True)
         self.date.setDisplayFormat("yyyy-MM-dd (ddd)")
@@ -257,9 +442,12 @@ class ReminderForm(QWidget):
 
     def _build_repeat_row(self, current: Any, layout: Any, repeating: Any) -> None:
         """반복 체크와 반복 종류."""
-        repeat_row = QHBoxLayout()
+        self.repeat_row_box = QWidget()
+        repeat_row = QHBoxLayout(self.repeat_row_box)
+        repeat_row.setContentsMargins(0, 0, 0, 0)
         repeat_row.setSpacing(10)
         self.repeat_check = QCheckBox("반복")
+        self.repeat_check.setProperty("role", "switch")
         self.repeat_check.setChecked(repeating)
         repeat_row.addWidget(self.repeat_check)
         self.repeat = QComboBox()
@@ -267,7 +455,7 @@ class ReminderForm(QWidget):
             self.repeat.addItem(label, key)
         self.repeat.setCurrentIndex(max(0, self.repeat.findData(current["repeat"])) if repeating else 0)
         repeat_row.addWidget(self.repeat, 1)
-        layout.addLayout(repeat_row)
+        layout.addWidget(self.repeat_row_box)
 
     def _build_weekday_box(self, current: Any, layout: Any, now: Any, repeating: Any) -> None:
         """매주: 요일 고르기."""
@@ -415,6 +603,7 @@ class ReminderForm(QWidget):
             days=[day for day, btn in self.day_buttons.items() if btn.isChecked()])
 
     def _refresh(self, *args: Any) -> None:
+        self._sync_segments()
         key = self.repeat_key()
         self.repeat.setEnabled(self.repeat_check.isChecked())
         self.once_box.setVisible(key == "none")
@@ -491,11 +680,11 @@ def ask_reminder(parent: Any, current: Optional[Dict[str, Any]], title: str = ""
     """
     window = parent.window() if parent is not None else None
     if hasattr(window, "side_panel") and window.isVisible() and not window.side_panel().is_busy():
-        result = window.side_panel().run(ReminderForm(current), "⏰ 알림 설정", min_width=350)
+        result = window.side_panel().run(ReminderForm(current), _bell("알림 설정"), min_width=350)
         return result if result else (False, None)
     overlay = getattr(window, "inline_overlay", None)
     if overlay is not None:
-        form = ReminderForm(current, title, heading="⏰ 알림 설정")
+        form = ReminderForm(current, title, heading=_bell("알림 설정"))
         form.setMinimumWidth(380)
         # 탐색기 안에 온전히 들어갈 때만 안에 띄웁니다. 너비는 가장 넓은 화면(매주·매월)에, 높이는 지금 보일 화면에 맞춥니다.
         # 들어가지 않으면 잘리지 않도록 대화상자로 띄웁니다.
@@ -568,12 +757,21 @@ class ReminderPopup(QWidget):
         self.setObjectName("ReminderPopup")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(modern_style.popup_qss(settings))
+        self._settings = settings
         self.setFixedWidth(340)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 12, 14, 12)
         layout.setSpacing(8)
-        head = QLabel("⏰ 알림")
+        if modern_style.is_ios(settings):                # iOS: 그린 종 아이콘 + 알림
+            from ui import ios_icons
+            pal, _ = modern_style.app_palette(settings)
+            colors = modern_style.app_colors(settings)
+            accent = colors["ink"] if colors["neo"] else pal['accent']
+            head = QLabel(ios_icons.img_tag("bell", accent, 14) + "&nbsp;알림")
+            head.setTextFormat(Qt.TextFormat.RichText)
+        else:
+            head = QLabel("⏰ 알림")
         head.setProperty("role", "hint")
         layout.addWidget(head)
         self.title_label = QLabel(title or "(제목 없음)")
@@ -612,6 +810,10 @@ class ReminderPopup(QWidget):
 
         self.adjustSize()
         self.place(settings, (self.height() + POPUP_GAP) * slot)
+
+    def resizeEvent(self, event: Any) -> None:
+        modern_style.round_window(self, self._settings)          # iOS: 둥근 모서리
+        super().resizeEvent(event)
 
     def place(self, settings: Dict[str, Any], stacked: int = 0) -> None:
         """환경설정에서 고른 모니터의 모서리에 놓습니다. stacked 는 먼저 떠 있는 알림 창들이 차지한 높이."""

@@ -214,6 +214,8 @@ class ExplorerListMixin:
             self.table.setCellWidget(r, 4, self._protect_cell(m, is_dark))
 
         self.p_l.setText(f"{self.current_page} / {max(1, (len(self.filtered_memos) + 9) // 10)}")
+        if getattr(self, 'ios_view', None) is not None and self.ios_view.isVisibleTo(self):
+            self.ios_view.render()                       # iOS 디자인: 3단 화면을 같은 목록으로 다시 그림
         self.shortcut_font_refresh()
         modern_style.apply_explorer_table(self)
 

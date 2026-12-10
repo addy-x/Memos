@@ -32,10 +32,11 @@ class ExplorerFoldersMixin:
         """환경설정에서 고른 방식의 폴더 화면만 보이게 합니다."""
         mode = self.folder_ui_mode()
         sidebar_open = bool(self.ui_manager.sync_manager.settings.get("folder_sidebar_open", True))
-        self.folder_combo.setVisible(mode == "dropdown")
+        self.folder_combo.setVisible(mode == "dropdown")   # (iOS 에서는 이 줄들이 든 본래 화면이 숨겨져 있음)
         self.folder_tabs.setVisible(mode == "tabs")
         self.btn_folder.setVisible(mode == "sidebar")
-        show_list = mode == "sidebar" and sidebar_open
+        ios = getattr(self, '_three_columns', False)     # iOS 3단 화면은 자기 사이드바에 폴더를 보여 줌
+        show_list = mode == "sidebar" and sidebar_open and not ios
         self.folder_list.setVisible(show_list)
         self._set_sidebar_extra(self.SIDEBAR_WIDTH + self.SIDEBAR_GAP if show_list else 0)
         if not self.is_size_fixed():

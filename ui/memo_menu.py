@@ -111,6 +111,12 @@ class MemoMenuMixin:
 
         menu.addSeparator()
         menu.addAction(_fmt_sc("메모 삭제", "delete_memo", "Alt+D")).triggered.connect(self.request_delete)
+        if self.is_ios_look():
+            # iOS 디자인은 제목 줄에 닫기·최대화 버튼이 없어 메뉴에 둡니다.
+            menu.addSeparator()
+            if not self._is_rolled_up:
+                menu.addAction("창 복원" if self.isMaximized() else "창 최대화").triggered.connect(self.toggle_maximize)
+            menu.addAction("닫기 (Esc)").triggered.connect(self.close)
         menu.exec(self.sender().mapToGlobal(pos))
 
     def _add_lock_actions(self, menu: QMenu) -> None:

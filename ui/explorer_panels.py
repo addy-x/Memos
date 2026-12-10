@@ -33,7 +33,7 @@ class ExplorerPanelsMixin:
         self._apply_minimum_size()
         self.setMaximumSize(16777215, 16777215)
         if geom and len(geom) == 4 and not self.isMaximized():
-            self.resize(max(580, int(geom[2])) + self._sidebar_extra + self._settings_extra, max(440, int(geom[3])))
+            self.resize(max(580, int(geom[2])) + self._sidebar_extra + self._settings_extra + self.preview_extra(), max(440, int(geom[3])))
         if fixed:
             # 모니터 간 이동(DPI 변경) 등 어떤 경우에도 크기가 변하지 않도록 고정
             self.setFixedSize(self.size())
@@ -63,7 +63,7 @@ class ExplorerPanelsMixin:
             if holder.layout():
                 holder.layout().invalidate()
                 holder.layout().activate()
-        self.setMinimumSize(self.MIN_WIDTH + self._sidebar_extra + self._settings_extra,
+        self.setMinimumSize(self.MIN_WIDTH + self._sidebar_extra + self._settings_extra + self.preview_extra(),
                             max(self.MIN_HEIGHT, self.minimumSizeHint().height()))
 
     def _fit_header(self) -> None:
@@ -99,8 +99,8 @@ class ExplorerPanelsMixin:
         return self.x() + self._sidebar_extra + (self._settings_extra if self._settings_side == "left" else 0)
 
     def content_width(self) -> int:
-        """사이드바·환경설정 패널로 덧붙인 영역을 뺀, 탐색기 본래 너비."""
-        return self.width() - self._sidebar_extra - self._settings_extra
+        """사이드바·환경설정 패널·(iOS) 미리보기 칸으로 덧붙인 영역을 뺀, 탐색기 본래 너비."""
+        return self.width() - self._sidebar_extra - self._settings_extra - self.preview_extra()
 
     def _grow_sideways(self, delta: int, to_left: bool, stay_on_screen: bool = False) -> None:
         """창을 옆으로 delta 만큼 늘립니다(음수면 줄임). to_left 면 왼쪽으로, 아니면 오른쪽으로.

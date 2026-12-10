@@ -2,11 +2,14 @@
 
 (MemoWindow 에 섞어 쓰는 부분)
 """
+import re
+
+from core import reminders
 from ui.memo_editor import CodeHighlighter
 from ui import modern_style
 from ui import memo_geometry
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QFont, QTextCursor
+from PyQt6.QtCore import QPoint, Qt
+from PyQt6.QtGui import QColor, QFont, QIcon, QPixmap, QTextCursor
 from utils.text_utils import is_html_content
 
 
@@ -41,10 +44,196 @@ class MemoApplyMixin:
         """
         pal = self._memo_theme_palette()
         title_color = pal['accent'] if self.memo_data.get('is_code_memo', False) else pal['text']
+        if self.is_ios_look() and not self._is_rolled_up:
+            font_size_pt = round(font_size_pt * 1.25, 1)       # iOS: 메모 맨 위의 큰 제목
         return (
             f"border:none; background:transparent; color:{title_color}; "
             f"font-weight:bold; font-size:{font_size_pt}pt; font-family:{modern_style.UI_FONT};"
         )
+
+    def is_ios_look(self) -> bool:
+        """iOS 디자인(컬러·흑백)인지."""
+        return modern_style.is_ios(self.memo_window_get_settings())
+
+    def apply_style_chrome(self) -> None:
+        """디자인에 따라 제목 줄 버튼과 서식 줄 모양을 바꿉니다.
+        iOS: 닫기·최대화 버튼 대신 ⋯ 버튼(메뉴 안에 닫기·최대화), 서식 줄은 여백을 둔 캡슐."""
+        ios = self.is_ios_look()
+        rolled = self._is_rolled_up
+        capsule = ios and rolled
+        self.btn_close.setVisible(not ios)
+        self.btn_max.setVisible(not ios and not rolled)
+        # 접은 메모(캡슐)는 제목·진행·자물쇠·알림과 펼치기 버튼만. 메뉴는 제목을 오른쪽 클릭해 엽니다.
+        self.btn_more.setVisible(ios and not rolled)
+        self.btn_pin.setVisible(not capsule)
+        self.lbl_alarm.setVisible(capsule and bool(reminders.normalize(self.memo_data.get('reminder'))))
+        self.lbl_alarm.setToolTip("알림: " + reminders.describe(self.memo_data.get('reminder')))
+        if ios:
+            radius = max(8, self.height() // 2) if capsule else 16
+            if capsule:                                   # 캡슐의 둥근 끝에 제목이 붙지 않게 왼쪽을 더 띄움
+                m = self.bg_layout.contentsMargins()
+                self.bg_layout.setContentsMargins(18, m.top(), 8, m.bottom())
+            self.bg.setStyleSheet(re.sub(r"border-radius: \d+px", f"border-radius: {radius}px", self.bg.styleSheet()))
+        self.fmt_bar.setContentsMargins(*((7, 5, 7, 5) if ios else (0, 4, 0, 0)))
+        if not ios:
+            self.fmt_widget.setStyleSheet("")
+        self._place_title(ios and not rolled)
+        self._shape_format_bar(ios)
+        self._capsule_marks(capsule)
+        if ios:
+            self._ios_icons()
+        if hasattr(self, 'refresh_progress'):
+            self.refresh_progress()                      # 진행 표시도 디자인·접힘에 맞게
+        if not rolled:                                   # 접은 메모의 제목 크기는 접기 쪽에서 정합니다.
+            self.title_edit.setStyleSheet(self._title_color_stylesheet(12.0))
+
+    # iOS 서식 캡슐에 남기는 버튼 (나머지는 숨기고 단축키·⋯ 메뉴로)
+    IOS_HIDDEN_FORMAT = ("btn_num", "btn_outdent", "btn_bold", "btn_italic", "btn_underline", "btn_strike", "btn_reminder")
+
+    def _place_title(self, below: bool) -> None:
+        """iOS 펼친 메모: 제목 줄에는 '폴더 · 시각'을 두고 제목은 그 아래 줄에 크게. 그 밖에는 제목 줄 안에."""
+        in_row = self.title_row.indexOf(self.title_edit) >= 0
+        if below and in_row:
+            self.title_row.removeWidget(self.title_edit)
+            self.bg_layout.insertWidget(1, self.title_edit)
+            self.title_row.insertStretch(self.title_row.indexOf(self.lbl_dot) + 1, 1)
+        elif not below and not in_row:
+            self.bg_layout.removeWidget(self.title_edit)
+            stretch = self.title_row.indexOf(self.lbl_dot) + 1
+            self.title_row.takeAt(stretch)               # 위에서 넣은 빈 칸
+            self.title_row.insertWidget(stretch, self.title_edit, 1)
+        self.lbl_meta.setVisible(below)
+        if below:
+            pal = self._memo_theme_palette()
+            self.lbl_meta.setText(self._meta_text())
+            self.lbl_meta.setStyleSheet(f"color: {modern_style.ios_muted(pal['text'], self.is_dark_bg())}; font-size: 8.5pt; "
+                                        f"font-family: {modern_style.UI_FONT};")
+
+    def _meta_text(self) -> str:
+        """'개인 · 오늘 오후 2:14 · 🔔 토 10:00'"""
+        import datetime
+        parts = [self.memo_data.get('folder', '') or "미분류"]
+        try:
+            at = datetime.datetime.fromisoformat(self.memo_data.get('updated_at', ''))
+            days = (datetime.date.today() - at.date()).days
+            day = "오늘" if days <= 0 else "어제" if days == 1 else f"{at.month}월 {at.day}일"
+            parts.append(f"{day} {'오전' if at.hour < 12 else '오후'} {(at.hour % 12) or 12}:{at.minute:02d}")
+        except (TypeError, ValueError):
+            pass
+        esc = lambda t: t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        parts = [esc(p) for p in parts]
+        rem = reminders.describe(self.memo_data.get('reminder'))
+        if rem:
+            from ui import ios_icons
+            color = QColor(self._memo_theme_palette()['text'])
+            color.setAlphaF(0.55)
+            parts.append(ios_icons.img_tag("bell", color.name(QColor.NameFormat.HexArgb), 11) + "&nbsp;" + esc(rem))
+        return "&nbsp;·&nbsp;".join(parts)
+
+    def _shape_format_bar(self, ios: bool) -> None:
+        """iOS: 서식 줄을 가운데 떠 있는 작은 캡슐로(버튼 몇 개만). 그 밖에는 원래 줄."""
+        rolled = self._is_rolled_up
+        for name in self.IOS_HIDDEN_FORMAT:
+            if name == "btn_reminder":
+                continue                                  # 알림 표시는 refresh_reminder_badge 가 정함
+            getattr(self, name).setVisible(not ios)
+        if ios:
+            self.btn_reminder.hide()
+        for b in (self.btn_fmt_bell, self.btn_fmt_lock, self.btn_fmt_more, self.fmt_sep):
+            b.setVisible(ios and not rolled)
+        # 캡슐 안 버튼은 시안처럼 큼직한 원(34), 그 밖에는 원래 크기
+        for b in (self.btn_bullet, self.btn_check, self.btn_indent, self.btn_fmt_bell, self.btn_fmt_lock, self.btn_fmt_more):
+            if ios:
+                b.setFixedSize(34, 34)
+            elif b in (self.btn_fmt_bell, self.btn_fmt_lock, self.btn_fmt_more):
+                b.setFixedSize(30, 28)
+            else:
+                b.setFixedSize(24, 24)
+        if ios:
+            self.btn_toggle_sub_fmt.setFixedSize(38, 34)
+        else:
+            self.btn_toggle_sub_fmt.setMinimumWidth(0)
+            self.btn_toggle_sub_fmt.setMaximumWidth(16777215)
+            self.btn_toggle_sub_fmt.setFixedHeight(24)
+        self.fmt_bar.setSpacing(2 if ios else 4)
+        aa = self.btn_toggle_sub_fmt
+        if ios and self.fmt_bar.indexOf(aa) != 0:          # 시안 순서: Aa · 체크 · 글머리 · 들여쓰기 | 알림 · 잠금 · ⋯
+            self._aa_index = self.fmt_bar.indexOf(aa)
+            self.fmt_bar.removeWidget(aa)
+            self.fmt_bar.insertWidget(0, aa)
+            self.fmt_bar.removeWidget(self.btn_check)
+            self.fmt_bar.insertWidget(1, self.btn_check)
+        elif not ios and getattr(self, '_aa_index', None) is not None:
+            self.fmt_bar.removeWidget(aa)
+            self.fmt_bar.insertWidget(self._aa_index, aa)
+            self.fmt_bar.removeWidget(self.btn_check)
+            self.fmt_bar.insertWidget(self.fmt_bar.indexOf(self.btn_num) + 1, self.btn_check)
+            self._aa_index = None
+            aa.setText("Aa ▾" if not self.sub_fmt_widget.isVisible() else "Aa ▴")
+            self.lbl_alarm.setPixmap(QPixmap())
+            self.lbl_alarm.setText("⏰")
+        layout = self.content_container.layout()
+        # 그림자는 담긴 칸 밖으로 못 나가 아래쪽이 잘려 보이므로, iOS 에서는 캡슐 아래에 그림자 자리를 둠
+        layout.setContentsMargins(0, 0, 0, 14 if ios and not rolled else 0)
+        if ios:
+            self.fmt_widget.setFixedWidth(self.fmt_widget.sizeHint().width())
+            layout.setAlignment(self.fmt_widget, Qt.AlignmentFlag.AlignHCenter)
+            if self.fmt_widget.graphicsEffect() is None:
+                from PyQt6.QtWidgets import QGraphicsDropShadowEffect
+                shadow = QGraphicsDropShadowEffect(self.fmt_widget)
+                shadow.setBlurRadius(22)
+                shadow.setOffset(0, 2)
+                shadow.setColor(QColor(0, 0, 0, 34))
+                self.fmt_widget.setGraphicsEffect(shadow)
+        else:
+            self.fmt_widget.setMinimumWidth(0)
+            self.fmt_widget.setMaximumWidth(16777215)
+            layout.setAlignment(self.fmt_widget, Qt.AlignmentFlag(0))
+            self.fmt_widget.setGraphicsEffect(None)
+
+    def _capsule_marks(self, capsule: bool) -> None:
+        """iOS 접은 메모: 왼쪽에 메모 색 점, 펼치기 버튼은 ⌄."""
+        self.lbl_dot.setVisible(capsule)
+        if capsule:
+            c = QColor(self.stored_bg_color())
+            h, s, v, _ = c.getHsvF()
+            dot = QColor.fromHsvF(max(h, 0.0), 0.75 if s > 0.05 else 0.0, 0.85 if s > 0.05 else 0.55)
+            self.lbl_dot.setStyleSheet(f"color: {dot.name()}; font-size: 10pt; background: transparent;")
+        elif not self.is_ios_look():
+            self._apply_icons(self.memo_data.get('is_pinned', False), self.memo_data.get('is_code_memo', False),
+                              self.is_dark_bg(), self._is_rolled_up)
+
+    def _ios_icons(self) -> None:
+        """iOS 디자인: 시안의 가는 선 아이콘(고정·접기/펴기·⋯, 서식 캡슐의 버튼들)."""
+        from ui import ios_icons
+        from PyQt6.QtCore import QSize
+        ink = QColor("#FFFFFF" if self.is_dark_bg() else "#1C1C1E")
+        soft = QColor(ink)
+        soft.setAlphaF(0.66)
+        soft_name, ink_name = soft.name(QColor.NameFormat.HexArgb), ink.name()
+        pinned = bool(self.memo_data.get('is_pinned', False))
+        rolled = self._is_rolled_up
+        pairs = [(self.btn_pin, "pin_on" if pinned else "pin", ink_name if pinned else soft_name, 15),
+                 (self.btn_min, "down" if rolled else "up", soft_name, 15),
+                 (self.btn_more, "more", soft_name, 15),
+                 (self.btn_bullet, "bullet", ink_name, 18), (self.btn_check, "checklist", ink_name, 18),
+                 (self.btn_indent, "indent", ink_name, 18), (self.btn_fmt_bell, "bell", ink_name, 18),
+                 (self.btn_fmt_lock, "lock", ink_name, 18), (self.btn_fmt_more, "more", ink_name, 18)]
+        for btn, name, color, size in pairs:
+            btn.setText("")
+            btn.setIcon(ios_icons.icon(name, color, size))
+            btn.setIconSize(QSize(size, size))
+        self.btn_toggle_sub_fmt.setText("Aa")
+        self.lbl_alarm.setText("")
+        self.lbl_alarm.setPixmap(ios_icons.pixmap("bell", soft_name, 14))
+
+    def show_lock_menu(self) -> None:
+        """서식 캡슐의 🔒: 암호 걸기·잠그기·바꾸기 메뉴."""
+        from PyQt6.QtWidgets import QMenu
+        menu = QMenu(self)
+        menu.setStyleSheet(modern_style.menu_qss(self.memo_window_get_settings()))
+        self._add_lock_actions(menu)
+        menu.exec(self.btn_fmt_lock.mapToGlobal(QPoint(0, -menu.sizeHint().height() - 4)))
 
     def apply_look(self) -> None:
         """색·고정·테마·설정처럼 모양만 바뀌었을 때 부릅니다. 본문은 다시 채우지 않습니다.
@@ -67,6 +256,7 @@ class MemoApplyMixin:
                 self.memo_data['content'] = self.current_content()
             self._apply_data_internal(refill)
             modern_style.apply_memo(self)
+            self.apply_style_chrome()
             # 화면을 다시 채우는 것은 수정이 아닙니다. 저장을 기다리던 입력이 있었을 때만 '고침' 표시를 유지합니다.
             if refill:
                 self.text_edit.document().setModified(bool(was_modified))
@@ -83,7 +273,7 @@ class MemoApplyMixin:
         self._apply_icons(is_pinned, is_code_memo, is_dark, rolled)
 
         self.btn_min.setToolTip("펼치기 (Ctrl+M)" if rolled else "접기 (Ctrl+M)")
-        self.btn_max.setVisible(not rolled)
+        self.btn_max.setVisible(not rolled and not self.is_ios_look())
         for code_only in (self.btn_format_code, self.btn_code_theme, self.code_lang_box, self.btn_lang_icon):
             code_only.setVisible(is_code_memo and not rolled)
         self.title_edit.setStyleSheet(self._title_color_stylesheet(12.0))

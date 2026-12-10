@@ -125,10 +125,22 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
     def memo_window_get_settings(self) -> Dict[str, Any]:
         return self.ui_manager.sync_manager.settings if getattr(self, 'ui_manager', None) else {}
 
-    def memo_bg_color(self) -> str:
-        """일반 메모의 바탕색."""
+    def stored_bg_color(self) -> str:
+        """메모에 저장된 바탕색 (색 점·색 고르기에 씀)."""
         bg_color = self.memo_data.get('bg_color', '#FFFFFF')
         return '#FFFFFF' if bg_color == 'random' else bg_color
+
+    def memo_bg_color(self) -> str:
+        """화면에 칠하는 바탕색. iOS 디자인 + 다크 모드에서는 밝은 메모 색을 같은 색 계열의 어두운 톤으로 바꿔
+        눈부심을 줄입니다 (노랑 → 어두운 황토). 저장된 색은 바꾸지 않습니다."""
+        color = self.stored_bg_color()
+        try:
+            settings = self.memo_window_get_settings()
+            if modern_style.is_ios(settings) and modern_style.app_palette(settings)[1]:
+                return modern_style.ios_dark_memo_color(color)
+        except Exception:
+            pass
+        return color
 
     def is_dark_bg(self) -> bool:
         """메모 바탕이 어두운지 여부. (글자·아이콘을 밝게 그려야 하는지)"""
@@ -140,7 +152,7 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
         return (0.299 * color.red() + 0.587 * color.green() + 0.114 * color.blue()) / 255.0 < 0.5
 
     def _memo_theme_palette(self) -> Dict[str, Any]:
-        return memo_palette(self.is_dark_bg())
+        return memo_palette(self.is_dark_bg(), self.memo_window_get_settings())
 
     def show_toast(self, text: str, warn: bool = False) -> None:
         self.toast_label.setText(("⚠ " + text) if warn else text)
@@ -174,12 +186,32 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
     def refresh_progress(self) -> None:
         """제목 줄의 진행 표시('☐ 3/5', 다 끝내면 '☑ 5/5')를 지금 본문에 맞춥니다. 체크리스트가 없거나 잠긴 메모면 숨깁니다."""
         text = "" if self.is_sealed() else self.text_edit.check_marks.progress_label()
-        if text != self.lbl_progress.text() or self.lbl_progress.isHidden() == bool(text):
+        ios_pill = self.is_ios_look() and bool(text)
+        key = (text, ios_pill, self._is_rolled_up)
+        if key != getattr(self, '_progress_key', None) or self.lbl_progress.isHidden() == bool(text):
+            self._progress_key = key
             ink = self._memo_theme_palette()['text']
+            back = modern_style.rgba(ink, 0.10)
+            if ios_pill:                                  # iOS: 목록 아이콘 + 숫자, 노란 알약 (흑백은 회색)
+                from ui import ios_icons
+                colors = modern_style.app_colors(self.memo_window_get_settings())
+                # 접은 캡슐은 메모 색 위에 놓이므로 회색, 펼친 메모는 노랑 (흑백은 늘 회색)
+                back = modern_style.rgba(ink, 0.10) if colors["neo"] or self._is_rolled_up else "rgba(255, 204, 0, 0.45)"
+                shown = ios_icons.img_tag("checklist", ink, 13) + "&nbsp;" + text.split(" ", 1)[-1]
+                self.lbl_progress.setTextFormat(Qt.TextFormat.RichText)
+            else:
+                shown = text
+                self.lbl_progress.setTextFormat(Qt.TextFormat.PlainText)
+            if ios_pill:                                  # 알약: 높이 22, 끝이 완전히 둥글게
+                self.lbl_progress.setFixedHeight(22)
+            else:
+                self.lbl_progress.setMinimumHeight(0)
+                self.lbl_progress.setMaximumHeight(16777215)
             self.lbl_progress.setStyleSheet(
-                f"color: {ink}; background: {modern_style.rgba(ink, 0.10)}; padding: 1px 6px; font-size: 8.5pt; "
+                f"color: {ink}; background: {back}; padding: {'0 9px' if ios_pill else '1px 8px'}; font-size: 8.5pt; "
+                f"border-radius: {'11px' if ios_pill else modern_style.r(10)}; "
                 f"font-weight: 700; font-family: {modern_style.UI_FONT};")
-            self.lbl_progress.setText(text)
+            self.lbl_progress.setText(shown)
             self.lbl_progress.setVisible(bool(text))
 
     # ── 알림 ─────────────────────────────────────────────────────────────────
@@ -187,7 +219,10 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
         """서식 줄 오른쪽의 알림 표시를 지금 알림에 맞춥니다."""
         text = reminders.describe(self.memo_data.get('reminder'))
         self.btn_reminder.setToolTip("알림: " + text + " (눌러서 바꾸기)" if text else "")
-        self.btn_reminder.setVisible(bool(text) and not self._is_rolled_up)
+        # iOS 디자인은 알림 시각을 제목 줄의 '폴더 · 시각' 옆에 보여 주므로 서식 줄의 표시는 숨김
+        self.btn_reminder.setVisible(bool(text) and not self._is_rolled_up and not self.is_ios_look())
+        if self.is_ios_look() and hasattr(self, 'lbl_meta') and self.lbl_meta.isVisibleTo(self):
+            self.lbl_meta.setText(self._meta_text())
         if not text:
             self.btn_reminder.setText("")
             return
@@ -213,7 +248,8 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
         sm.set_reminder(self.memo_data, reminder)
         self.refresh_reminder_badge()
         self._refresh_explorer()
-        self.show_toast("⏰ " + reminders.describe(reminder) if reminder else "알림을 해제했습니다")
+        bell = "" if self.is_ios_look() else "⏰ "
+        self.show_toast(bell + reminders.describe(reminder) if reminder else "알림을 해제했습니다")
 
     # ── 변경 기록 ────────────────────────────────────────────────────────────
     def show_history(self) -> None:
@@ -246,7 +282,8 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
     def toggle_sub_fmt_panel(self) -> None:
         is_vis = self.sub_fmt_widget.isVisible()
         self.sub_fmt_widget.setVisible(not is_vis)
-        self.btn_toggle_sub_fmt.setText("Aa ▾" if not is_vis else "Aa ▴")      # 위로 열리고(▴) 아래로 닫힘(▾)
+        if not self.is_ios_look():
+            self.btn_toggle_sub_fmt.setText("Aa ▾" if not is_vis else "Aa ▴")      # 위로 열리고(▴) 아래로 닫힘(▾)
         if is_vis:
             self.title_edit.deselect()
             self.text_edit.setFocus()                   # 닫으면 본문으로 돌아감

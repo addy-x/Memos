@@ -993,9 +993,10 @@ class DesignStyleTest(UiTestCase):
         return [ex.bg.styleSheet(), ex.table.styleSheet(), ex.pv.styleSheet(), ex.b_new.styleSheet(),
                 win.styleSheet(), w.bg.styleSheet(), w.btn_bold.styleSheet()]
 
-    def test_only_modern_and_neo_are_offered(self) -> None:
+    def test_offered_design_styles(self) -> None:
         win = sw.SettingsWindow(self.sm)
-        self.assertEqual([win.ui_style_box.itemData(i) for i in range(win.ui_style_box.count())], ["modern", "neo"])
+        self.assertEqual([win.ui_style_box.itemData(i) for i in range(win.ui_style_box.count())],
+                         ["modern", "neo", "ios", "ios_mono"])
         self.assertEqual(win.ui_style_box.currentData(), "modern")
 
     def test_old_classic_setting_falls_back_to_modern(self) -> None:
@@ -1037,6 +1038,112 @@ class DesignStyleTest(UiTestCase):
         win.save()
         self.assertEqual(self._sheets(ex, win, w)[:4], modern_sheets)
         self.assertEqual(ex.title_label.styleSheet(), modern_title)
+
+    def test_ios_rounds_the_quick_search_window(self) -> None:
+        from ui import modern_style
+        from ui.quick_search import QuickSearch
+        self.sm.settings["ui_style"] = "ios"
+        self.assertIn("border-radius: 16px", modern_style.popup_qss(self.sm.settings))
+        q = QuickSearch(self.ui)
+        q.popup()
+        self.assertFalse(q.mask().isEmpty())                                         # 둥글게 잘라 냄
+        q.hide()
+        self.sm.settings["ui_style"] = "modern"
+        q.popup()
+        self.assertTrue(q.mask().isEmpty())
+        self.assertNotRegex(modern_style.popup_qss(self.sm.settings), r"border-radius: [1-9]")
+        q.hide()
+
+    def test_ios_explorer_uses_three_columns(self) -> None:
+        ex = self.explorer()
+        width, content = ex.width(), ex.content_width()
+        self.assertIsNone(ex.ios_view)
+        self.sm.settings["ui_style"] = "ios"
+        ex.apply_theme_style()
+        view = ex.ios_view
+        self.assertTrue(view.isVisibleTo(ex) and not ex.classic_box.isVisibleTo(ex))   # 본래 화면 대신 3단 화면
+        self.assertEqual(ex.width(), width + ex.IOS_EXTRA_WIDTH)                       # 창은 덧붙인 만큼만 늘고
+        self.assertEqual(ex.content_width(), content)                                  # 본래 너비는 그대로
+        self.assertFalse(ex.folder_list.isVisibleTo(ex))
+        memos = [view.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(view.list.count())]
+        memos = [m for m in memos if isinstance(m, dict)]
+        self.assertEqual(len(memos), len(ex.filtered_memos))                           # 쪽 나눔 없이 전부
+        self.assertEqual(view.count.text(), f"메모 {len(memos)}개")
+        self.assertIsNotNone(view.memo)                                                # 첫 메모를 미리보기
+        self.assertEqual(view.title.text(), view.memo["title"])
+        view.open_memo()
+        self.assertIn(view.memo["id"], self.ui.memo_windows)
+        view.search.setText(memos[-1]["title"])                                        # 검색은 탐색기의 검색 그대로
+        ex.on_search()
+        shown = [view.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(view.list.count())]
+        self.assertIn(memos[-1]["id"], [m["id"] for m in shown if isinstance(m, dict)])
+        view.search.clear()
+        ex.on_search()
+        self.sm.settings["ui_style"] = "modern"
+        ex.apply_theme_style()
+        self.assertTrue(ex.classic_box.isVisibleTo(ex) and not view.isVisibleTo(ex))
+        self.assertEqual((ex.preview_extra(), ex.width(), ex.content_width()), (0, width, content))
+
+    def test_ios_memo_window_moves_close_into_the_menu(self) -> None:
+        w = self.open_window("memo-0000")
+        self.assertTrue(w.btn_close.isVisibleTo(w) and w.btn_max.isVisibleTo(w))
+        self.assertFalse(w.btn_more.isVisibleTo(w))
+        self.sm.settings["ui_style"] = "ios"
+        w.apply_look()
+        self.assertFalse(w.btn_close.isVisibleTo(w) or w.btn_max.isVisibleTo(w))   # 닫기·최대화는 ⋯ 메뉴와 Esc 로
+        self.assertTrue(w.btn_more.isVisibleTo(w))
+        self.assertIn("FormatBar", w.fmt_widget.styleSheet())                       # 떠 있는 서식 캡슐
+        self.assertFalse(w.btn_bold.isVisibleTo(w))                                 # 캡슐에는 몇 개만
+        self.assertTrue(w.btn_fmt_bell.isVisibleTo(w) and w.lbl_meta.isVisibleTo(w))
+        self.assertLess(w.title_row.indexOf(w.title_edit), 0)                       # 제목은 아랫줄에 크게
+        self.assertIn("font-size:15.0pt", w.title_edit.styleSheet().replace(" ", ""))
+        w.toggle_rollup()                                                           # 접으면 캡슐
+        self.assertFalse(w.btn_max.isVisibleTo(w) or w.btn_pin.isVisibleTo(w) or w.btn_more.isVisibleTo(w))
+        self.assertIn(f"border-radius: {w.height() // 2}px", w.bg.styleSheet())
+        w.toggle_rollup()
+        self.assertFalse(w.btn_max.isVisibleTo(w))
+        self.assertTrue(w.btn_pin.isVisibleTo(w) and w.btn_more.isVisibleTo(w))
+        self.assertIn("border-radius: 16px", w.bg.styleSheet())
+        self.sm.settings["ui_style"] = "modern"
+        w.apply_look()
+        self.assertTrue(w.btn_close.isVisibleTo(w) and w.btn_max.isVisibleTo(w))
+        self.assertFalse(w.btn_more.isVisibleTo(w) or w.lbl_meta.isVisibleTo(w) or w.btn_fmt_bell.isVisibleTo(w))
+        self.assertEqual(w.fmt_widget.styleSheet(), "")
+        self.assertGreaterEqual(w.title_row.indexOf(w.title_edit), 0)               # 제목은 다시 제목 줄 안에
+        self.assertTrue(w.btn_bold.isVisibleTo(w))
+
+    def test_ios_rounds_corners_and_mono_uses_ink(self) -> None:
+        from ui.themes import DARK_THEMES, LIGHT_THEMES
+        ex = self.explorer()
+        w = self.open_window("memo-0000")
+        win = sw.SettingsWindow(self.sm)
+
+        win.ui_style_box.setCurrentIndex(win.ui_style_box.findData("ios"))
+        self.assertEqual(win.light_theme_box.currentData(), "white")    # 어울리는 색 테마를 함께 골라 줌
+        self.assertEqual(win.dark_theme_box.currentData(), "dark")
+        win.save()
+        self.assertEqual(self.sm.settings["ui_style"], "ios")
+        self.assertRegex(ex.bg.styleSheet(), r"border-radius: 1[0-9]px")              # 창이 둥글게
+        self.assertRegex(w.bg.styleSheet(), r"border-radius: 1[0-9]px")
+        self.assertIn(LIGHT_THEMES["white"]["accent"], ex.b_new.styleSheet())         # 주요 버튼은 강조색
+
+        win.ui_style_box.setCurrentIndex(win.ui_style_box.findData("ios_mono"))
+        self.assertEqual(win.light_theme_box.currentData(), "mono")
+        win.save()
+        self.assertIn(LIGHT_THEMES["mono"]["text"], ex.b_new.styleSheet())            # 흑백: 주요 버튼은 글자색
+        self.assertNotIn(LIGHT_THEMES["mono"]["accent"], ex.b_new.styleSheet())
+        self.assertRegex(ex.bg.styleSheet(), r"border-radius: 1[0-9]px")
+
+        self.sm.settings["app_theme"] = "dark"                                       # 다크 흑백: 흰 버튼에 검은 글자
+        win.load()
+        win.ui_style_box.setCurrentIndex(win.ui_style_box.findData("ios_mono"))
+        win.save()
+        self.assertIn(DARK_THEMES["mono"]["text"], ex.b_new.styleSheet())
+
+        win.ui_style_box.setCurrentIndex(win.ui_style_box.findData("modern"))
+        win.save()
+        for sheet in self._sheets(ex, win, w):                                       # 되돌리면 다시 각지게
+            self.assertNotRegex(sheet, r"border-radius: [1-9]")
 
 
 class LockedMemoUiTest(UiTestCase):

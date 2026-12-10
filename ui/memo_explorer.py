@@ -14,8 +14,9 @@ from ui.explorer_selection import ExplorerSelectionMixin
 from ui.explorer_layout import ExplorerLayoutMixin
 from ui.explorer_list import ExplorerListMixin
 from ui.explorer_actions import ExplorerActionsMixin
+from ui.explorer_ios import ExplorerIosMixin
 
-class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActionsMixin, ExplorerFoldersMixin, ExplorerPanelsMixin, ExplorerPreviewMixin, ExplorerSelectionMixin, QWidget):
+class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActionsMixin, ExplorerFoldersMixin, ExplorerPanelsMixin, ExplorerPreviewMixin, ExplorerSelectionMixin, ExplorerIosMixin, QWidget):
     """
     iOS 울트라 미니멀 화이트 & 블랙 탐색기:
     - 윈도우 우측 창 제어 버튼 (─, □/❐, ✕) & 100% 정상 작동하는 최대화/복원
@@ -39,6 +40,8 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         self.current_folder: str = str(self.ui_manager.sync_manager.settings.get("explorer_folder", folders.ALL) or folders.ALL)
         # 사이드바를 열어 창 왼쪽에 덧붙인 너비. 탐색기 본래 크기(글자 크기 계산·저장되는 창 크기)에는 넣지 않습니다.
         self._sidebar_extra: int = 0
+        self._preview_extra: int = 0        # iOS 3단 배치의 오른쪽 미리보기 칸 너비 (사이드바처럼 본래 크기에서 뺌)
+        self._three_columns: bool = False
         self._checked_ids: set = set()      # 체크해 둔 메모의 id (목록을 다시 그려도 유지)
         # 환경설정 패널: 열면 탐색기 창이 그만큼 옆으로 늘어납니다. (오른쪽에 자리가 없으면 왼쪽)
         self.settings_panel: Optional[SettingsWindow] = None
@@ -194,8 +197,13 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         self.folder_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.folder_list.customContextMenuRequested.connect(self._show_sidebar_menu)
         bg_outer.addWidget(self.folder_list)
-        bg_l = QVBoxLayout()
-        bg_outer.addLayout(bg_l, 1)
+        # 탐색기 본래 화면(제목 줄·목록 표·미리보기·버튼 줄). iOS 디자인에서는 이것 대신 ios_view 를 보여 줍니다.
+        self.classic_box = QWidget()
+        bg_l = QVBoxLayout(self.classic_box)
+        bg_l.setContentsMargins(0, 0, 0, 0)
+        bg_l.setSpacing(self.SIDEBAR_GAP)            # 예전처럼 바깥 줄과 같은 간격
+        bg_outer.addWidget(self.classic_box, 1)
+        self.ios_view = None                     # 처음 iOS 디자인을 고를 때 만듦
         main_l.addWidget(self.bg)
 
         # 📌 제목 줄: 왼쪽에 [폴더][라이트/다크], 정가운데에 Memos, 오른쪽 끝에 창 버튼(고정 / ─ / □ / ✕)
@@ -227,6 +235,7 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
 
         self.setup_btns()
         self.refresh()
+        self.apply_explorer_arrangement()                # iOS 디자인이면 3단으로
 
         self.grip = QSizeGrip(self)
         self._apply_font_scale()
@@ -291,7 +300,10 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         self.btn_app_theme.setText(" 라이트" if is_dark else " 다크")
         self.update_icons()
         self._apply_font_scale()                         # 앱 글꼴이 바뀌었을 수 있음
+        self.apply_explorer_arrangement()                # 디자인이 바뀌었으면 화면도 (iOS 는 3단)
         modern_style.apply_explorer(self)
+        if self.ios_view is not None:
+            self.ios_view.apply_style()
 
 
     def wheelEvent(self, event: Any) -> None:

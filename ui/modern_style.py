@@ -1,12 +1,15 @@
 """화면 디자인 스타일.
 
-디자인은 두 가지입니다. (settings 의 "ui_style")
-- "modern": 이 파일. 면을 옅게 칠한 버튼과 카드 위주의 기본 디자인.
-- "neo"   : ui/neo_style.py. 선과 여백 위주의 미니멀 디자인.
+디자인은 네 가지입니다. (settings 의 "ui_style")
+- "modern"  : 이 파일. 면을 옅게 칠한 버튼과 카드 위주의 기본 디자인.
+- "neo"     : ui/neo_style.py. 선과 여백 위주의 미니멀 디자인.
+- "ios"     : ui/ios_style.py. 둥근 모서리·회색 원 버튼·캡슐 서식 바의 iOS 풍 디자인. 강조색은 색 테마를 따름.
+- "ios_mono": iOS 디자인의 흑백판. 강조색 대신 글자색(검정/흰색) 한 가지로 강조합니다.
 
 각 창은 모양을 직접 정하지 않고 여기의 apply_* 함수만 부릅니다. 디자인 스타일이 "neo"이면
-같은 이름의 neo_style 함수로 넘어갑니다. 두 디자인이 함께 쓰는 도우미도 이 파일에 있습니다.
-모서리는 모두 각지게(border-radius 0) 유지합니다.
+같은 이름의 neo_style 함수로, iOS 디자인이면 ios_style 함수로 넘어갑니다. (ios_style 에 없는 함수는 이 파일의 것을
+그대로 쓰며, 모서리 둥글기와 강조색만 iOS 값으로 바뀝니다) 여러 디자인이 함께 쓰는 도우미도 이 파일에 있습니다.
+Modern·Neo 의 모서리는 모두 각지게(border-radius 0) 유지하고, iOS 디자인에서만 r() 의 값만큼 둥글립니다.
 """
 import functools
 import tempfile
@@ -14,7 +17,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Any, Callable, Dict, Iterator
 
-from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtCore import QRectF, QPointF, Qt
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PyQt6.QtWidgets import QPushButton
 
@@ -77,9 +80,46 @@ MEMO_TOGGLE_BUTTONS = ("btn_bold", "btn_italic", "btn_underline", "btn_strike")
 MEMO_ACTION_BUTTONS = ("btn_bullet", "btn_num", "btn_check", "btn_indent", "btn_outdent")
 
 
+STYLES = ("modern", "neo", "ios", "ios_mono")
+IOS_STYLES = ("ios", "ios_mono")
+
+
+def style_of(settings: Dict[str, Any]) -> str:
+    """설정의 디자인 스타일. 모르는 값은 Modern 입니다. (예전 설정의 "classic" 값도 Modern 으로 취급)"""
+    style = settings.get("ui_style", DEFAULT_STYLE)
+    return style if style in STYLES else DEFAULT_STYLE
+
+
 def is_neo(settings: Dict[str, Any]) -> bool:
-    # "neo"가 아니면 모두 Modern 입니다. (예전 설정의 "classic" 값도 Modern 으로 취급)
-    return settings.get("ui_style", DEFAULT_STYLE) == "neo"
+    return style_of(settings) == "neo"
+
+
+def is_ios(settings: Dict[str, Any]) -> bool:
+    return style_of(settings) in IOS_STYLES
+
+
+def is_ink(settings: Dict[str, Any]) -> bool:
+    """강조색 대신 글자색으로 강조하는 디자인인지. (Neo, iOS 흑백)"""
+    return style_of(settings) in ("neo", "ios_mono")
+
+
+# 지금 그리는 디자인. 모서리 둥글기(r)처럼 설정을 받지 않는 도우미가 읽습니다.
+# apply_* 함수가 불릴 때마다(_styled), 그리고 앱이 설정을 적용할 때(UIManager.apply_app_font) 맞춥니다.
+_current_style = DEFAULT_STYLE
+
+
+def set_ui_style(style: str) -> None:
+    global _current_style
+    _current_style = style if style in STYLES else DEFAULT_STYLE
+
+
+def current_style() -> str:
+    return _current_style
+
+
+def r(px: int) -> str:
+    """모서리 둥글기. iOS 디자인에서만 px 만큼 둥글리고, Modern·Neo 는 각진 모서리(0)입니다."""
+    return f"{px}px" if _current_style in IOS_STYLES else "0px"
 
 
 def _settings_of(target: Any) -> Dict[str, Any]:
@@ -92,12 +132,18 @@ def _settings_of(target: Any) -> Dict[str, Any]:
 
 
 def _styled(func: Callable[[Any], None]) -> Callable[[Any], None]:
-    """디자인 스타일이 "neo"이면 neo_style 의 같은 이름 함수로 넘깁니다."""
+    """디자인 스타일이 "neo"이면 neo_style, iOS 디자인이면 ios_style 의 같은 이름 함수로 넘깁니다.
+    (ios_style 에 그 함수가 없으면 이 파일의 것을 iOS 의 둥글기·강조색으로 그립니다)"""
     @functools.wraps(func)
     def wrapper(target: Any) -> None:
-        if is_neo(_settings_of(target)):
+        style = style_of(_settings_of(target))
+        set_ui_style(style)
+        if style == "neo":
             from ui import neo_style
             getattr(neo_style, func.__name__)(target)
+        elif style in IOS_STYLES:
+            from ui import ios_style
+            getattr(ios_style, func.__name__, func)(target)
         else:
             func(target)
     return wrapper
@@ -119,7 +165,32 @@ def tint(is_dark: bool, alpha: float) -> str:
 _rgba, _tint = rgba, tint
 
 
+# iOS 디자인의 보조 글자·선택 색. 대비는 실제 색으로 계산한 값입니다 (WCAG AA: 작은 글자 4.5:1, 아이콘 3:1).
+IOS_SELECT = "#005FCC"          # 고른 줄 바탕 (흰 글자 5.98:1)
+IOS_ICON_YELLOW = "#A87B00"     # 라이트 모드 노란 선 아이콘 (흰 바탕 3.82:1)
+IOS_ICON_YELLOW_DARK = "#FFD60A"
+
+
+def ios_muted(text: str, dark: bool, faint: bool = False) -> str:
+    """iOS 보조 글자색. 라이트 0.66(흰 바탕 5.3:1) / 옅은 0.64(4.9:1), 다크 0.55(5.5:1) / 0.48."""
+    if dark:
+        return rgba(text, 0.48 if faint else 0.55)
+    return rgba(text, 0.64 if faint else 0.66)
+
+
+def ios_dark_memo_color(color: str) -> str:
+    """밝은 메모 바탕색의 다크 모드 톤: 같은 색상(hue)에 채도는 낮추고 밝기 13%. (원래 어두운 색은 그대로)"""
+    c = QColor(color)
+    if not c.isValid() or c.lightnessF() < 0.5:
+        return color
+    h, s, _, _ = c.getHslF()
+    out = QColor.fromHslF(max(h, 0.0), min(s, 0.38), 0.13)
+    return out.name()
+
+
 def _muted(is_dark: bool) -> str:
+    if _current_style in ("ios", "ios_mono") and not is_dark:
+        return "rgba(60, 60, 67, 0.78)"                  # 흰 바탕 5.6:1 (기본 0.6 은 3.4:1 로 기준 미달)
     return "rgba(235, 235, 245, 0.55)" if is_dark else "rgba(60, 60, 67, 0.6)"
 
 
@@ -150,6 +221,33 @@ def _check_icon(color: str = "#FFFFFF") -> str:
     return _icon_file(f"check_{QColor(color).name()[1:]}", 36, draw)
 
 
+def _switch_icon(on: bool, accent: str, is_dark: bool, knob_color: str = "#FFFFFF") -> str:
+    """iOS 켜고 끄는 스위치(체크박스 대신). 켜짐: 강조색 바탕에 오른쪽 원 / 꺼짐: 회색 바탕에 왼쪽 흰 원.
+    흑백 다크처럼 강조색이 흰색이면 켜진 원은 knob_color(강조색 위 글자색)로 그려 보이게 합니다."""
+    w, h = 102, 62                                       # 2배로 그려 51×31 로 보임
+    track = QColor(accent) if on else (QColor(120, 120, 128, 92) if is_dark else QColor(120, 120, 128, 40))
+    knob_fill = QColor(knob_color) if on else QColor("#FFFFFF")
+    path = Path(tempfile.gettempdir()) / "memoit_ui" / f"switch_{int(on)}_{track.name(QColor.NameFormat.HexArgb)[1:]}_{knob_fill.name()[1:]}.png"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pix = QPixmap(w, h)
+        pix.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pix)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(track)
+        painter.drawRoundedRect(QRectF(0, 0, w, h), h / 2, h / 2)
+        painter.setBrush(QColor(0, 0, 0, 40))
+        knob = h - 8
+        x = w - knob - 4 if on else 4
+        painter.drawEllipse(QRectF(x, 5, knob, knob))
+        painter.setBrush(knob_fill)
+        painter.drawEllipse(QRectF(x, 4, knob, knob))
+        painter.end()
+        pix.save(str(path))
+    return path.as_posix()
+
+
 def _arrow_icon(direction: str, is_dark: bool) -> str:
     """콤보박스·숫자 입력칸에 쓰는 작은 화살표."""
     def draw(painter: QPainter) -> None:
@@ -168,10 +266,10 @@ def scrollbars(is_dark: bool) -> str:
     handle_hover = _tint(is_dark, 0.38)
     return f"""
         QScrollBar:vertical {{ width: 10px; background: transparent; margin: 4px 2px 4px 0; }}
-        QScrollBar::handle:vertical {{ background: {handle}; border-radius: 0px; min-height: 28px; margin: 0 2px; }}
+        QScrollBar::handle:vertical {{ background: {handle}; border-radius: {r(4)}; min-height: 28px; margin: 0 2px; }}
         QScrollBar::handle:vertical:hover {{ background: {handle_hover}; }}
         QScrollBar:horizontal {{ height: 10px; background: transparent; margin: 0 4px 2px 4px; }}
-        QScrollBar::handle:horizontal {{ background: {handle}; border-radius: 0px; min-width: 28px; margin: 2px 0; }}
+        QScrollBar::handle:horizontal {{ background: {handle}; border-radius: {r(4)}; min-width: 28px; margin: 2px 0; }}
         QScrollBar::handle:horizontal:hover {{ background: {handle_hover}; }}
         QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
         QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
@@ -180,26 +278,38 @@ def scrollbars(is_dark: bool) -> str:
 
 def menu_qss(settings: Dict[str, Any]) -> str:
     """우클릭·트레이 메뉴. (앱 색 테마를 따름)"""
+    set_ui_style(style_of(settings))                 # 모서리 둥글기(r)가 이 설정의 디자인을 따르게
     pal, _ = app_palette(settings)
-    on_bg, on_text = (pal['text'], pal['bg']) if is_neo(settings) else (pal['accent'], "white")
+    on_bg, on_text = (pal['text'], pal['bg']) if is_neo(settings) else (pal['accent'], pal['highlight_text'])
     return (f"QMenu {{ background: {pal['card']}; color: {pal['text']}; border: 1px solid {pal['border']}; "
-            f"border-radius: 0px; padding: 4px; }} "
+            f"border-radius: {r(10)}; padding: 4px; }} "
             f"QMenu::item:selected {{ background-color: {on_bg}; color: {on_text}; }}")
 
 
 def popup_qss(settings: Dict[str, Any]) -> str:
     """빠른 검색 창·알림 팝업처럼 잠깐 떴다 사라지는 작은 창. (앱 색 테마를 따르며, 디자인 스타일에 따라 강조색이 달라짐)"""
+    set_ui_style(style_of(settings))                 # 모서리 둥글기(r)가 이 설정의 디자인을 따르게
     pal, is_dark = app_palette(settings)
     neo = is_neo(settings)
-    on_bg, on_text = (pal['text'], pal['bg']) if neo else (pal['accent'], "white")
+    on_bg, on_text = (pal['text'], pal['bg']) if neo else (pal['accent'], pal['highlight_text'])
     soft = _tint(is_dark, 0.08) if neo else _rgba(pal['accent'], 0.16)
+    # iOS: 고른 결과는 왼쪽 막대 없이 둥근 바탕으로 (Spotlight 처럼)
+    # iOS: 고른 결과는 강조색(흑백은 글자색)을 꽉 채운 둥근 줄, 검색 칸은 테두리 없이 크게 (Spotlight 처럼)
+    ios_items = (f"QWidget#ReminderPopup QPushButton {{ border-radius: 12px; padding: 7px 10px; }} "
+                 f"QListWidget::item {{ border-left: none; border-radius: 10px; padding: 0; }} "
+                 f"QListWidget::item:selected {{ border-left: none; background: {on_bg if is_ink(settings) else IOS_SELECT}; }} "
+                 f"QWidget#QuickSearch QLineEdit {{ border: none; border-bottom: 1px solid {pal['border']}; border-radius: 0; "
+                 f"background: transparent; font-size: 14pt; padding: 8px 4px 12px 4px; }} "
+                 f"QWidget#QuickSearch {{ background: transparent; border: none; }}"
+                 if is_ios(settings) else "")
     return f"""
-        QWidget#QuickSearch, QWidget#ReminderPopup {{ background: {pal['card']}; border: 1px solid {pal['text'] if neo else pal['border']}; }}
+        QWidget#QuickSearch, QWidget#ReminderPopup {{ background: {pal['card']}; border: 1px solid {pal['text'] if neo else pal['border']};
+            border-radius: {r(16)}; }}
         QLabel {{ color: {pal['text']}; background: transparent; font-family: {UI_FONT}; font-size: 10pt; }}
         QLabel[role="hint"] {{ color: {_muted(is_dark)}; font-size: 9pt; }}
         QLabel[role="title"] {{ font-size: 11.5pt; font-weight: 700; }}
         QLineEdit {{
-            padding: 9px 12px; border: 1px solid {pal['border']}; border-radius: 0px; background: {pal['input'] if is_dark else pal['bg']};
+            padding: 9px 12px; border: 1px solid {pal['border']}; border-radius: {r(10)}; background: {pal['input'] if is_dark else pal['bg']};
             color: {pal['text']}; font-size: 12pt; font-family: {UI_FONT}; selection-background-color: {pal['accent']};
         }}
         QLineEdit:focus {{ border-color: {on_bg}; }}
@@ -208,14 +318,26 @@ def popup_qss(settings: Dict[str, Any]) -> str:
         }}
         QListWidget::item {{ padding: 6px 10px; border-left: 3px solid transparent; }}
         QListWidget::item:selected {{ background: {soft}; color: {pal['text']}; border-left: 3px solid {on_bg}; }}
+        {ios_items}
         QPushButton {{
-            padding: 6px 10px; border: 1px solid {pal['border']}; border-radius: 0px; background: transparent;
+            padding: 6px 10px; border: 1px solid {pal['border']}; border-radius: {r(8)}; background: transparent;
             color: {pal['text']}; font-size: 9.5pt; font-weight: 600; font-family: {UI_FONT};
         }}
         QPushButton:hover {{ border-color: {on_bg}; }}
         QPushButton[role="primary"] {{ background: {on_bg}; border-color: {on_bg}; color: {on_text}; }}
         {scrollbars(is_dark)}
     """
+
+
+def round_window(widget: Any, settings: Dict[str, Any], radius: int = 16) -> None:
+    """테두리 없는 작은 창(빠른 검색·알림 팝업)의 모서리를 iOS 디자인에서만 둥글게 잘라 냅니다."""
+    from PyQt6.QtGui import QPainterPath, QRegion
+    if not is_ios(settings):
+        widget.clearMask()
+        return
+    path = QPainterPath()
+    path.addRoundedRect(0, 0, widget.width(), widget.height(), radius, radius)
+    widget.setMask(QRegion(path.toFillPolygon().toPolygon()))
 
 
 def checkbox_icon(color: str, size: int = 16) -> QIcon:
@@ -239,12 +361,14 @@ def checkbox_icon(color: str, size: int = 16) -> QIcon:
 
 def dialog_qss(settings: Dict[str, Any]) -> str:
     """확인·입력처럼 탐색기 위에 뜨는 화면과 대화상자. (앱 색 테마를 따름)"""
+    set_ui_style(style_of(settings))                 # 모서리 둥글기(r)가 이 설정의 디자인을 따르게
     pal, is_dark = app_palette(settings)
     return _form_qss(pal, is_dark, is_neo(settings), pal['input'] if is_dark else pal['bg'])
 
 
 def memo_form_qss(w: Any) -> str:
     """메모 옆에 붙는 패널 안의 입력 화면. 앱 색 테마가 아니라 그 메모의 바탕색과 글자색을 따릅니다."""
+    set_ui_style(style_of(w.memo_window_get_settings()))
     colors = memo_colors(w)
     base = w._memo_theme_palette()
     pal = dict(base, card=colors["bg"], bg=colors["bg"], border=rgba(colors["ink"], 0.30))
@@ -256,7 +380,7 @@ def memo_form_qss(w: Any) -> str:
 
 def _form_qss(pal: Dict[str, Any], is_dark: bool, neo: bool, field: str) -> str:
     """입력 화면(글자 칸·버튼·고르는 단추·달력 등)의 모양. pal 의 색으로 그립니다."""
-    on_bg, on_text = (pal['text'], pal['bg']) if neo else (pal['accent'], "white")
+    on_bg, on_text = (pal['text'], pal['bg']) if neo else (pal['accent'], pal.get('highlight_text', "white"))
     soft = _tint(is_dark, 0.08) if neo else _rgba(pal['accent'], 0.16)
     return f"""
         QDialog {{ background: {pal['card']}; }}
@@ -269,7 +393,7 @@ def _form_qss(pal: Dict[str, Any], is_dark: bool, neo: bool, field: str) -> str:
         QLabel[role="error"] {{ color: {DANGER}; font-weight: 600; }}
         QLabel {{ color: {pal['text']}; background: transparent; font-family: {UI_FONT}; font-size: 10pt; }}
         QLineEdit, QDateTimeEdit, QComboBox, QTextEdit, QListWidget {{
-            border: 1px solid {pal['border']}; border-radius: 0px; background: {field}; color: {pal['text']};
+            border: 1px solid {pal['border']}; border-radius: {r(8)}; background: {field}; color: {pal['text']};
             font-family: {UI_FONT}; font-size: 10pt; selection-background-color: {pal['accent']};
         }}
         QLineEdit, QDateTimeEdit, QComboBox {{ padding: 6px 8px; }}
@@ -286,7 +410,7 @@ def _form_qss(pal: Dict[str, Any], is_dark: bool, neo: bool, field: str) -> str:
         QListWidget::indicator:checked {{ background: {on_bg}; border: 1px solid {on_bg}; }}
         QTextEdit {{ padding: 8px; }}
         QPushButton {{
-            padding: 6px 12px; border: 1px solid {pal['border']}; border-radius: 0px; background: transparent;
+            padding: 6px 12px; border: 1px solid {pal['border']}; border-radius: {r(8)}; background: transparent;
             color: {pal['text']}; font-size: 9.5pt; font-weight: 600; font-family: {UI_FONT};
         }}
         QPushButton:hover {{ border-color: {on_bg}; }}
@@ -323,13 +447,37 @@ def _form_qss(pal: Dict[str, Any], is_dark: bool, neo: bool, field: str) -> str:
             selection-background-color: {on_bg}; selection-color: {on_text};
         }}
         QCalendarWidget QAbstractItemView:disabled {{ color: {_muted(is_dark)}; }}
+        {_ios_form_qss(pal, is_dark, on_bg, on_text) if _current_style in ("ios", "ios_mono") else ""}
         {scrollbars(is_dark)}
+    """
+
+
+def _ios_form_qss(pal: Dict[str, Any], is_dark: bool, on_bg: str, on_text: str) -> str:
+    """iOS: 체크박스는 스위치, 빠른 선택은 알약, 요일은 원, 묶음은 옅은 카드, 확인 버튼은 큰 알약."""
+    fill = _rgba(pal['text'], 0.07)
+    return f"""
+        QCheckBox[role="switch"]::indicator {{ width: 51px; height: 31px; border: none; background: transparent; outline: none;
+            image: url({_switch_icon(False, on_bg, is_dark)}); }}
+        QCheckBox[role="switch"]::indicator:checked {{ border: none; background: transparent; outline: none;
+            image: url({_switch_icon(True, on_bg, is_dark, on_text)}); }}
+        QPushButton[role="quick"] {{ border: none; background: {fill}; border-radius: 15px; padding: 7px 10px; font-weight: 600; }}
+        QPushButton[role="quick"]:hover {{ background: {_rgba(pal['text'], 0.13)}; }}
+        QPushButton[role="pick"] {{ border: none; background: {fill}; border-radius: 17px; padding: 0; min-width: 34px;
+            max-width: 34px; min-height: 34px; max-height: 34px; font-weight: 600; }}
+        QPushButton[role="pick"]:checked {{ background: {on_bg}; color: {on_text}; }}
+        QPushButton[role="seg"] {{ border: none; background: transparent; border-radius: 8px; padding: 6px 0; font-weight: 600; }}
+        QPushButton[role="seg"]:checked {{ background: {pal['card']}; border: 1px solid {pal['border']}; }}
+        QWidget#IosSeg {{ background: {fill}; border-radius: 10px; }}
+        QWidget#IosCard {{ background: {fill}; border-radius: 14px; }}
+        QCalendarWidget QAbstractItemView {{ selection-background-color: transparent; selection-color: {pal['text']}; }}
+        QPushButton[role="primary"] {{ border-radius: 12px; padding: 10px 16px; font-size: 10.5pt; }}
+        QPushButton {{ border-radius: 12px; }}
     """
 
 
 def _flat_button(ink: str, fill: str = "transparent") -> str:
     """제목 줄의 창 버튼처럼 테두리 없이 올렸을 때만 바탕이 드러나는 버튼."""
-    return (f"QPushButton {{ background: {fill}; border: none; border-radius: 0px; }} "
+    return (f"QPushButton {{ background: {fill}; border: none; border-radius: {r(13)}; }} "
             f"QPushButton:hover {{ background: {_rgba(ink, 0.12)}; }}")
 
 
@@ -337,7 +485,7 @@ def style_window_buttons(ink: str, close: Any, *others: Any) -> None:
     """최소화·최대화 등은 옅은 호버, 닫기는 빨간 호버."""
     for btn in others:
         btn.setStyleSheet(_flat_button(ink))
-    close.setStyleSheet("QPushButton { background: transparent; border: none; border-radius: 0px; } "
+    close.setStyleSheet(f"QPushButton {{ background: transparent; border: none; border-radius: {r(13)}; }} "
                         f"QPushButton:hover {{ background: {DANGER}; }}")
 
 
@@ -379,7 +527,7 @@ def memo_tone(w: Any) -> tuple:
 def memo_colors(w: Any) -> Dict[str, Any]:
     """메모 창 하나의 색 묶음. 앱 색 테마가 아니라 그 메모의 바탕색과 밝기를 따릅니다."""
     pal, dark, bg_color = memo_tone(w)
-    neo = is_neo(w.memo_window_get_settings())
+    neo = is_ink(w.memo_window_get_settings())
     ink = pal['text']
     return {
         "ink": ink, "accent": pal['accent'], "bg": bg_color, "dark": dark, "neo": neo,
@@ -387,26 +535,34 @@ def memo_colors(w: Any) -> Dict[str, Any]:
         "on_strong": ("#1C1C1E" if dark else "#FFFFFF") if neo else "#FFFFFF",
         "field": "rgba(0,0,0,0.28)" if dark else "rgba(255,255,255,0.78)",
         "edge": rgba(ink, 0.22) if neo else tint(dark, 0.16 if dark else 0.10),
+        "ios": is_ios(w.memo_window_get_settings()),
     }
 
 
 def app_colors(settings: Dict[str, Any]) -> Dict[str, Any]:
     """탐색기·환경설정처럼 앱 색 테마를 따르는 화면의 색 묶음."""
     pal, dark = app_palette(settings)
-    neo = is_neo(settings)
+    neo = is_ink(settings)
     return {
         "ink": pal['text'], "accent": pal['accent'], "bg": pal['bg'], "dark": dark, "neo": neo,
         "strong": pal['text'] if neo else pal['accent'],
         "on_strong": pal['bg'] if neo else "white",
         "field": pal['input'] if dark else pal['bg'],
         "edge": pal['text'] if neo else pal['border'],
+        "ios": is_ios(settings),
     }
+
+
+IOS_CHECK = "#FFCC00"            # iOS(컬러) 체크 표시의 채움색 (iOS 메모 앱의 노랑)
 
 
 def check_colors(colors: Dict[str, Any]) -> Dict[str, Any]:
     """체크 상자에 쓸 색. (CheckMarks 가 받는 형식: 테두리·글자색, 채움색, 체크 표시색, 바탕이 어두운지)"""
     tick = "#1C1C1E" if colors["neo"] and colors["dark"] else "#FFFFFF"
-    return {"ink": colors["ink"], "fill": colors["strong"], "tick": tick, "dark": colors["dark"]}
+    if colors.get("ios") and not colors["neo"]:
+        return {"ink": colors["ink"], "fill": IOS_CHECK, "tick": "#1C1C1E", "dark": colors["dark"], "round": True}   # iOS 메모의 노란 체크
+    return {"ink": colors["ink"], "fill": colors["strong"], "tick": tick, "dark": colors["dark"],
+            "round": bool(colors.get("ios"))}
 
 
 def explorer_rows(ex: Any) -> Iterator[tuple]:
@@ -444,15 +600,16 @@ def apply_explorer(ex: Any) -> None:
     pt = _explorer_pt(ex)
     small = max(8, pt - 1)
     accent, text, border = pal['accent'], pal['text'], pal['border']
+    on_accent = pal['highlight_text']
     muted = _muted(is_dark)
     field_bg = pal['input'] if is_dark else pal['card']
 
     ex.bg.setStyleSheet(f"""
-        QFrame#ExplorerBg {{ background-color: {pal['bg']}; border: 1px solid {border}; border-radius: 0px; }}
+        QFrame#ExplorerBg {{ background-color: {pal['bg']}; border: 1px solid {border}; border-radius: {r(14)}; }}
         QLabel {{ color: {text}; font-family: {UI_FONT}; font-size: {pt}pt; }}
         QPushButton {{ font-family: {UI_FONT}; color: {text}; font-size: {pt}pt; }}
         QLineEdit, QComboBox {{
-            padding: 6px 12px; border: 1px solid {border}; border-radius: 0px;
+            padding: 6px 12px; border: 1px solid {border}; border-radius: {r(9)};
             color: {text}; background-color: {field_bg};
             selection-background-color: {accent}; font-family: {UI_FONT}; font-size: {pt}pt;
         }}
@@ -462,7 +619,7 @@ def apply_explorer(ex: Any) -> None:
         QComboBox::down-arrow {{ image: url({_arrow_icon("down", is_dark)}); width: 12px; height: 12px; }}
         QComboBox QAbstractItemView {{
             background-color: {pal['card']}; color: {text}; border: 1px solid {border};
-            selection-background-color: {accent}; selection-color: white; outline: none; padding: 4px;
+            selection-background-color: {accent}; selection-color: {on_accent}; outline: none; padding: 4px;
         }}
     """)
     ex.title_label.setStyleSheet(
@@ -471,7 +628,7 @@ def apply_explorer(ex: Any) -> None:
 
     ex.table.setStyleSheet(f"""
         QTableWidget {{
-            border: 1px solid {border}; border-radius: 0px; background-color: {pal['card']};
+            border: 1px solid {border}; border-radius: {r(12)}; background-color: {pal['card']};
             color: {text}; outline: none; gridline-color: transparent;
             font-family: {UI_FONT}; font-size: {pt}pt;
         }}
@@ -487,9 +644,9 @@ def apply_explorer(ex: Any) -> None:
             font-size: {small}pt; font-family: {UI_FONT};
             border: none; border-bottom: 1px solid {border}; padding: 6px 8px;
         }}
-        QTableWidget::indicator {{ width: 16px; height: 16px; margin-left: 12px; border-radius: 0px; }}
+        QTableWidget::indicator {{ width: 16px; height: 16px; margin-left: 12px; border-radius: {r(8)}; }}
         QTableWidget::indicator:unchecked {{ border: 1px solid {_tint(is_dark, 0.4)}; background: transparent; }}
-        QTableWidget::indicator:checked {{ background: {accent}; border: 1.5px solid {accent}; image: url({_check_icon()}); }}
+        QTableWidget::indicator:checked {{ background: {accent}; border: 1.5px solid {accent}; image: url({_check_icon(on_accent)}); }}
         QTableCornerButton::section {{ background-color: transparent; border: none; }}
         {scrollbars(is_dark)}
     """)
@@ -498,7 +655,7 @@ def apply_explorer(ex: Any) -> None:
         return f"""
             QPushButton {{
                 padding: {pad}; background-color: {fill}; border: 1px solid transparent;
-                border-radius: 0px; color: {color}; font-weight: 600; font-size: {pt}pt; font-family: {UI_FONT};
+                border-radius: {r(8)}; color: {color}; font-weight: 600; font-size: {pt}pt; font-family: {UI_FONT};
             }}
             QPushButton:hover {{ background-color: {hover}; }}
         """
@@ -507,7 +664,7 @@ def apply_explorer(ex: Any) -> None:
     danger = button(_rgba(DANGER, 0.10), DANGER, _rgba(DANGER, 0.20))
     accent_soft = button(_rgba(accent, 0.12), accent, _rgba(accent, 0.22))
 
-    ex.b_new.setStyleSheet(button(accent, "white", _rgba(accent, 0.85), pad="6px 14px"))
+    ex.b_new.setStyleSheet(button(accent, on_accent, _rgba(accent, 0.85), pad="6px 14px"))
     for btn in (ex.b_new_code, ex.b_ref, ex.b_sync, ex.b_res):
         btn.setStyleSheet(ghost)
     for btn in (ex.b_del, ex.b_empty_trash):
@@ -516,17 +673,17 @@ def apply_explorer(ex: Any) -> None:
         btn.setStyleSheet(accent_soft)
     ex.btn_app_theme.setStyleSheet(f"""
         QPushButton {{
-            padding: 0 12px; border: 1px solid {border}; border-radius: 0px; font-weight: 600;
+            padding: 0 12px; border: 1px solid {border}; border-radius: {r(8)}; font-weight: 600;
             background: {_tint(is_dark, 0.05)}; color: {text}; font-size: {small}pt; font-family: {UI_FONT};
         }}
         QPushButton:hover {{ background: {_tint(is_dark, 0.12)}; }}
     """)
     ex.t_btn.setStyleSheet(
         button(_tint(is_dark, 0.06), text, _tint(is_dark, 0.12), pad="6px 14px")
-        + f"QPushButton:checked {{ background-color: {accent}; color: white; }}"
+        + f"QPushButton:checked {{ background-color: {accent}; color: {on_accent}; }}"
     )
     pager = f"""
-        QPushButton {{ background: transparent; border: none; border-radius: 0px; color: {muted}; font-weight: 700; font-size: {pt + 1}pt; }}
+        QPushButton {{ background: transparent; border: none; border-radius: {r(8)}; color: {muted}; font-weight: 700; font-size: {pt + 1}pt; }}
         QPushButton:hover {{ background: {_tint(is_dark, 0.10)}; color: {text}; }}
     """
     ex.p_b.setStyleSheet(pager)
@@ -537,7 +694,7 @@ def apply_explorer(ex: Any) -> None:
     ex.stat_label.setStyleSheet(f"font-size: {small}pt; font-weight: 500; color: {muted}; font-family: {UI_FONT};")
     ex.toast.setStyleSheet(
         f"background-color: {_rgba(accent, 0.14)}; color: {accent}; font-weight: 600; font-size: {small}pt; "
-        f"border-radius: 0px; padding: 2px 10px; font-family: {UI_FONT};"
+        f"border-radius: {r(10)}; padding: 2px 10px; font-family: {UI_FONT};"
     )
     apply_explorer_preview(ex)
     apply_explorer_filters(ex)
@@ -553,8 +710,8 @@ def apply_explorer_chrome(ex: Any) -> None:
     pinned = getattr(ex, 'is_pinned', False)
     style_window_buttons(pal['text'], ex.btn_win_close, ex.btn_win_min, ex.btn_win_max)
     ex.btn_win_pin.setStyleSheet(_flat_button(pal['text'], pal['accent'] if pinned else "transparent"))
-    ex.btn_win_pin.setIcon(icon(f"pin_icon_{pinned}.svg", is_dark, override_color="#FFFFFF" if pinned else pal['icon']))
-    ex.b_new.setIcon(icon("pluse.svg", is_dark, override_color="#FFFFFF"))
+    ex.btn_win_pin.setIcon(icon(f"pin_icon_{pinned}.svg", is_dark, override_color=pal['highlight_text'] if pinned else pal['icon']))
+    ex.b_new.setIcon(icon("pluse.svg", is_dark, override_color=pal['highlight_text']))
 
 
 @_styled
@@ -562,7 +719,7 @@ def apply_explorer_preview(ex: Any) -> None:
     pal, is_dark = app_palette(_settings_of(ex))
     ex.pv.setStyleSheet(f"""
         QTextEdit {{
-            background-color: {pal['card']}; border: 1px solid {pal['border']}; border-radius: 0px;
+            background-color: {pal['card']}; border: 1px solid {pal['border']}; border-radius: {r(12)};
             padding: 10px 12px; color: {pal['text']}; font-size: {_explorer_pt(ex)}pt;
             font-family: {MONO_FONT};
         }}
@@ -576,9 +733,9 @@ def _segment_qss(ex: Any, pad: str = "6px 14px") -> tuple:
     pal, is_dark = app_palette(_settings_of(ex))
     pt = _explorer_pt(ex)
     on = (f"QPushButton {{ padding: {pad}; background: {pal['accent']}; border: 1px solid {pal['accent']}; "
-          f"border-radius: 0px; color: white; font-weight: 600; font-size: {pt}pt; font-family: {UI_FONT}; }}")
+          f"border-radius: {r(8)}; color: {pal['highlight_text']}; font-weight: 600; font-size: {pt}pt; font-family: {UI_FONT}; }}")
     off = (f"QPushButton {{ padding: {pad}; background: {_tint(is_dark, 0.06)}; border: 1px solid transparent; "
-           f"border-radius: 0px; color: {pal['text']}; font-weight: 600; font-size: {pt}pt; font-family: {UI_FONT}; }} "
+           f"border-radius: {r(8)}; color: {pal['text']}; font-weight: 600; font-size: {pt}pt; font-family: {UI_FONT}; }} "
            f"QPushButton:hover {{ background: {_tint(is_dark, 0.12)}; }}")
     return on, off
 
@@ -591,9 +748,9 @@ def apply_explorer_folders(ex: Any) -> None:
     accent, text = pal['accent'], pal['text']
     on, off = _segment_qss(ex, pad="4px 12px")
     sub_on = (f"QPushButton {{ padding: 2px 10px; background: {_rgba(accent, 0.14)}; border: 1px solid {_rgba(accent, 0.5)}; "
-              f"border-radius: 0px; color: {accent}; font-weight: 600; font-size: {pt}pt; font-family: {UI_FONT}; }}")
+              f"border-radius: {r(8)}; color: {accent}; font-weight: 600; font-size: {pt}pt; font-family: {UI_FONT}; }}")
     sub_off = (f"QPushButton {{ padding: 2px 10px; background: transparent; border: 1px solid {pal['border']}; "
-               f"border-radius: 0px; color: {_muted(is_dark)}; font-weight: 500; font-size: {pt}pt; font-family: {UI_FONT}; }} "
+               f"border-radius: {r(8)}; color: {_muted(is_dark)}; font-weight: 500; font-size: {pt}pt; font-family: {UI_FONT}; }} "
                f"QPushButton:hover {{ color: {text}; border-color: {_tint(is_dark, 0.3)}; }}")
     for btn in ex.folder_tab_buttons:
         if btn.property("sub_tab"):
@@ -608,14 +765,14 @@ def apply_explorer_folders(ex: Any) -> None:
     ex.btn_folder.setIcon(ex.ui_manager.get_theme_icon("folder.svg", is_dark, override_color=accent))
     ex.btn_folder.setStyleSheet(f"""
         QPushButton {{
-            padding: 0 12px 0 8px; background: {_rgba(accent, 0.12)}; border: 1px solid transparent; border-radius: 0px;
+            padding: 0 12px 0 8px; background: {_rgba(accent, 0.12)}; border: 1px solid transparent; border-radius: {r(8)};
             color: {accent}; font-weight: 700; font-size: {pt}pt; font-family: {UI_FONT}; text-align: left;
         }}
         QPushButton:hover {{ background: {_rgba(accent, 0.22)}; }}
     """)
     ex.folder_list.setStyleSheet(f"""
         QListWidget {{
-            background: {pal['card']}; border: 1px solid {pal['border']}; border-radius: 0px; outline: none;
+            background: {pal['card']}; border: 1px solid {pal['border']}; border-radius: {r(12)}; outline: none;
             color: {text}; font-size: {pt}pt; font-family: {UI_FONT}; padding: 4px 0;
         }}
         QListWidget::item {{ padding: 7px 10px; border: none; }}
@@ -641,7 +798,7 @@ def apply_explorer_table(ex: Any) -> None:
         color = DANGER if locked else _muted(is_dark)
         bg = _rgba(DANGER, 0.12) if locked else _tint(is_dark, 0.06)
         btn.setStyleSheet(
-            f"QPushButton {{ background: {bg}; color: {color}; border: none; border-radius: 0px; "
+            f"QPushButton {{ background: {bg}; color: {color}; border: none; border-radius: {r(6)}; "
             f"font-weight: 600; font-size: 8.5pt; font-family: {UI_FONT}; }} "
             f"QPushButton:hover {{ background: {_tint(is_dark, 0.14)}; }}"
         )
@@ -654,6 +811,7 @@ def apply_settings(win: Any) -> None:
     pt = max(9, int(getattr(win, "ui_font_pt", 10)) - 1)
     small = max(8, pt - 1)
     accent, text, border = pal['accent'], pal['text'], pal['border']
+    on_accent = pal['highlight_text']
     muted = _muted(is_dark)
     field_bg = pal['input'] if is_dark else pal['card']
 
@@ -664,18 +822,18 @@ def apply_settings(win: Any) -> None:
         QTabBar {{ background: transparent; }}
         QTabBar::tab {{
             padding: 8px 16px; margin-right: 6px; font-weight: 600; font-size: {pt}pt;
-            background: {_tint(is_dark, 0.05)}; color: {muted}; border: none; border-radius: 0px;
+            background: {_tint(is_dark, 0.05)}; color: {muted}; border: none; border-radius: {r(8)};
         }}
         QTabBar::tab:hover {{ background: {_tint(is_dark, 0.10)}; color: {text}; }}
         QTabBar::tab:selected {{ background: {_rgba(accent, 0.14)}; color: {accent}; }}
         QGroupBox {{
-            font-weight: 600; border: 1px solid {border}; border-radius: 0px;
+            font-weight: 600; border: 1px solid {border}; border-radius: {r(12)};
             margin-top: 14px; padding-top: 14px; background: {pal['card']}; color: {text};
         }}
         QGroupBox::title {{ subcontrol-origin: margin; left: 14px; padding: 0 6px; color: {accent}; font-size: {small}pt; }}
         QGroupBox QWidget {{ background-color: transparent; }}
         QLineEdit, QComboBox, QFontComboBox, QSpinBox, QKeySequenceEdit {{
-            padding: 6px 10px; border: 1px solid {border}; border-radius: 0px;
+            padding: 6px 10px; border: 1px solid {border}; border-radius: {r(8)};
             color: {text}; background-color: {field_bg}; font-size: {pt}pt;
         }}
         QLineEdit:hover, QComboBox:hover, QSpinBox:hover {{ border-color: {_tint(is_dark, 0.3)}; }}
@@ -686,7 +844,7 @@ def apply_settings(win: Any) -> None:
         QComboBox::down-arrow {{ image: url({_arrow_icon("down", is_dark)}); width: 12px; height: 12px; }}
         QComboBox QAbstractItemView {{
             background-color: {pal['card']}; color: {text}; border: 1px solid {border};
-            selection-background-color: {accent}; selection-color: white; outline: none;
+            selection-background-color: {accent}; selection-color: {on_accent}; outline: none;
         }}
         QSpinBox::up-button, QSpinBox::down-button {{ width: 20px; border: none; background: transparent; }}
         QSpinBox::up-button:hover, QSpinBox::down-button:hover {{ background: {_tint(is_dark, 0.10)}; }}
@@ -694,12 +852,12 @@ def apply_settings(win: Any) -> None:
         QSpinBox::down-arrow {{ image: url({_arrow_icon("down", is_dark)}); width: 10px; height: 10px; }}
         QPushButton {{
             padding: 7px 14px; background: {_tint(is_dark, 0.06)}; border: 1px solid transparent;
-            border-radius: 0px; color: {text}; font-weight: 600; font-size: {pt}pt;
+            border-radius: {r(8)}; color: {text}; font-weight: 600; font-size: {pt}pt;
         }}
         QPushButton:hover {{ background: {_tint(is_dark, 0.12)}; }}
         QPushButton:pressed {{ background: {_tint(is_dark, 0.18)}; }}
         QTableWidget {{
-            border: 1px solid {border}; border-radius: 0px; background: {pal['card']}; color: {text};
+            border: 1px solid {border}; border-radius: {r(10)}; background: {pal['card']}; color: {text};
             font-size: {pt}pt; gridline-color: {_tint(is_dark, 0.06)}; outline: none;
         }}
         QTableWidget::item {{ padding: 4px 8px; border: none; }}
@@ -710,27 +868,27 @@ def apply_settings(win: Any) -> None:
             border-bottom: 1px solid {border}; padding: 6px 8px; font-size: {small}pt;
         }}
         QCheckBox {{ color: {text}; background: transparent; spacing: 10px; padding: 2px 0; }}
-        QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 0px; border: 1px solid {_tint(is_dark, 0.4)}; background: {field_bg}; }}
+        QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: {r(8)}; border: 1px solid {_tint(is_dark, 0.4)}; background: {field_bg}; }}
         QCheckBox::indicator:hover {{ border-color: {accent}; }}
-        QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent}; image: url({_check_icon()}); }}
+        QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent}; image: url({_check_icon(on_accent)}); }}
         QLabel {{ color: {text}; background: transparent; }}
         QLabel[role="hint"] {{ color: {muted}; font-size: {small}pt; }}
         QLabel[role="value"], QCheckBox[role="value"] {{ color: {accent}; font-weight: 700; }}
-        QSlider::groove:horizontal {{ height: 4px; background: {_tint(is_dark, 0.15)}; border-radius: 0px; }}
-        QSlider::sub-page:horizontal {{ background: {accent}; border-radius: 0px; }}
-        QSlider::handle:horizontal {{ width: 16px; height: 16px; margin: -7px 0; background: {accent}; border-radius: 0px; border: 2px solid {pal['card']}; }}
+        QSlider::groove:horizontal {{ height: 4px; background: {_tint(is_dark, 0.15)}; border-radius: {r(2)}; }}
+        QSlider::sub-page:horizontal {{ background: {accent}; border-radius: {r(2)}; }}
+        QSlider::handle:horizontal {{ width: 16px; height: 16px; margin: -7px 0; background: {accent}; border-radius: {r(8)}; border: 2px solid {pal['card']}; }}
         QScrollArea {{ background: {pal['bg']}; border: none; }}
         QScrollArea > QWidget > QWidget {{ background: {pal['bg']}; }}
         {scrollbars(is_dark)}
     """)
     win.sb.setStyleSheet(f"""
         QPushButton {{
-            background: {accent}; color: white; padding: 10px; font-weight: 700;
-            font-size: {pt + 1}pt; border-radius: 0px; border: none; font-family: {UI_FONT};
+            background: {accent}; color: {on_accent}; padding: 10px; font-weight: 700;
+            font-size: {pt + 1}pt; border-radius: {r(12)}; border: none; font-family: {UI_FONT};
         }}
         QPushButton:hover {{ background: {_rgba(accent, 0.85)}; }}
     """)
-    set_save_icon(win, "#FFFFFF")
+    set_save_icon(win, on_accent)
     # 자체 제목 줄
     win.title_label.setStyleSheet(
         f"font-size: {pt + 1}pt; font-weight: 700; color: {text}; background: transparent; font-family: {UI_FONT};")
@@ -744,17 +902,17 @@ def apply_memo(w: Any) -> None:
     ink = pal['text']
     w.bg.setStyleSheet(
         f"QWidget#MemoBackground {{ background-color: {bg_color}; "
-        f"border: 1px solid {_tint(is_dark, 0.16 if is_dark else 0.10)}; border-radius: 0px; }}"
+        f"border: 1px solid {_tint(is_dark, 0.16 if is_dark else 0.10)}; border-radius: {r(16)}; }}"
     )
     w.toast_label.setStyleSheet(
         f"background-color: {_tint(is_dark, 0.78 if not is_dark else 0.22)}; color: white; font-weight: 600; "
-        f"border-radius: 0px; padding: 5px 12px; font-size: 9pt; font-family: {UI_FONT};"
+        f"border-radius: {r(10)}; padding: 5px 12px; font-size: 9pt; font-family: {UI_FONT};"
     )
     style_window_buttons(ink, w.btn_close, w.btn_min, w.btn_max)
     pinned = w.memo_data.get('is_pinned', False)
     w.btn_pin.setStyleSheet(_flat_button(ink, pal['accent'] if pinned else "transparent"))
     box = (f"QPushButton, QComboBox {{ font-size: 8.5pt; font-weight: 600; padding: 2px 6px; border: 1px solid {_rgba(ink, 0.2)}; "
-           f"border-radius: 0px; background: {_rgba(ink, 0.06)}; color: {ink}; font-family: {UI_FONT}; }} "
+           f"border-radius: {r(7)}; background: {_rgba(ink, 0.06)}; color: {ink}; font-family: {UI_FONT}; }} "
            f"QPushButton:hover, QComboBox:hover {{ background: {_rgba(ink, 0.14)}; }} QComboBox::drop-down {{ border: none; }}")
     box = memo_combo_qss(bg_color, ink) + box
     for name in MEMO_BOX_CONTROLS:
@@ -762,12 +920,12 @@ def apply_memo(w: Any) -> None:
     for name in MEMO_EDIT_BOXES:
         getattr(w, name).setStyleSheet(box + NO_BOX_ARROW)
     swatch = (f"QPushButton {{ font-size: 9pt; font-weight: 700; padding: 0; border: 1px solid {_rgba(ink, 0.2)}; "
-              f"border-radius: 0px; background: {_rgba(ink, 0.06)}; color: {ink}; }} "
+              f"border-radius: {r(7)}; background: {_rgba(ink, 0.06)}; color: {ink}; }} "
               f"QPushButton:hover {{ background: {_rgba(ink, 0.14)}; }}")
     w.btn_fg_color.setStyleSheet(swatch)
     w.btn_bg_color.setStyleSheet(swatch)
     w.search_bar.setStyleSheet(
-        box + f"QLineEdit {{ padding: 4px 8px; border: 1px solid {_rgba(ink, 0.25)}; border-radius: 0px; "
+        box + f"QLineEdit {{ padding: 4px 8px; border: 1px solid {_rgba(ink, 0.25)}; border-radius: {r(8)}; "
         f"background: transparent; color: {ink}; font-family: {UI_FONT}; }} "
         f"QLineEdit:focus {{ border-color: {pal['accent']}; }} "
         f"QLabel {{ color: {ink}; font-weight: 600; padding: 0 5px; }}"
@@ -780,9 +938,10 @@ def apply_memo_toolbar(w: Any) -> None:
     """서식 버튼. 굵게·기울임·밑줄·취소선만 켜진 상태를 강조색으로 표시하고, 목록·들여쓰기 버튼은 칠하지 않습니다."""
     pal = w._memo_theme_palette()
     ink = pal['text']
-    off = (f"QPushButton {{ border: none; color: {ink}; font-size: 10pt; background: transparent; font-weight: bold; border-radius: 0px; }} "
+    off = (f"QPushButton {{ border: none; color: {ink}; font-size: 10pt; background: transparent; font-weight: bold; border-radius: {r(12)}; }} "
            f"QPushButton:hover {{ background: {_rgba(ink, 0.12)}; }}")
-    on = f"QPushButton {{ border: none; color: white; font-size: 10pt; background: {pal['accent']}; font-weight: bold; border-radius: 0px; }}"
+    on = (f"QPushButton {{ border: none; color: {pal['highlight_text']}; font-size: 10pt; background: {pal['accent']}; "
+          f"font-weight: bold; border-radius: {r(12)}; }}")
     for name in MEMO_TOGGLE_BUTTONS:
         btn = getattr(w, name)
         btn.setStyleSheet(on if btn.isChecked() else off)
@@ -792,6 +951,6 @@ def apply_memo_toolbar(w: Any) -> None:
         getattr(w, name).setStyleSheet(off)
     # 알림이 걸려 있을 때 서식 줄 오른쪽에 보이는 알림 시각
     w.btn_reminder.setStyleSheet(
-        f"QPushButton {{ border: 1px solid {_rgba(ink, 0.25)}; border-radius: 0px; background: transparent; color: {ink}; "
+        f"QPushButton {{ border: 1px solid {_rgba(ink, 0.25)}; border-radius: {r(12)}; background: transparent; color: {ink}; "
         f"font-size: 8.5pt; font-weight: 600; padding: 0 6px; font-family: {UI_FONT}; }} "
         f"QPushButton:hover {{ background: {_rgba(ink, 0.12)}; }}")

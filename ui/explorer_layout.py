@@ -411,7 +411,10 @@ class ExplorerLayoutMixin:
             return QIcon()
         is_dark = self.ui_manager.sync_manager.settings.get('app_theme', 'white') == "dark"
         if is_fav:
-            return self.ui_manager.get_theme_icon("star_true.svg", is_dark, override_color=self.FAVORITE_COLOR)
+            settings = self.ui_manager.sync_manager.settings
+            # iOS 흑백은 노란색 대신 글자색 별
+            color = modern_style.app_colors(settings)["ink"] if modern_style.style_of(settings) == "ios_mono" else self.FAVORITE_COLOR
+            return self.ui_manager.get_theme_icon("star_true.svg", is_dark, override_color=color)
         return self.ui_manager.get_theme_icon("star_false.svg", is_dark, override_color="#8E8E93")
 
     def update_icons(self) -> None:
@@ -433,6 +436,8 @@ class ExplorerLayoutMixin:
         self.btn_arrange_memos.setIcon(self.ui_manager.get_theme_icon("정렬2.svg", is_dark))
         t_icon = "total.svg" if getattr(self, 'is_trash_mode', False) else "trashbucket.svg"
         self.t_btn.setIcon(self.ui_manager.get_theme_icon(t_icon, is_dark))
+        if getattr(self, 'ios_view', None) is not None:          # iOS 탐색기의 원 버튼(고정 상태 등)도 함께
+            self.ios_view.apply_style()
         self.p_b.setText("")
         self.n_b.setText("")
         self.p_b.setIcon(self.ui_manager.get_theme_icon("arrow left.svg", is_dark))
@@ -445,21 +450,21 @@ class ExplorerLayoutMixin:
         self.b_sync.setIcon(self.ui_manager.get_theme_icon("cloude.svg", is_dark))
         self.btn_settings.setIcon(self.ui_manager.get_theme_icon("setting.svg", is_dark))
         hover = "rgba(255,255,255,0.14)" if is_dark else "rgba(0,0,0,0.10)"
-        self.btn_settings.setStyleSheet(f"QPushButton {{ border: none; background: transparent; border-radius: 0px; }} "
+        self.btn_settings.setStyleSheet(f"QPushButton {{ border: none; background: transparent; border-radius: {modern_style.r(8)}; }} "
                                         f"QPushButton:hover {{ background: {hover}; }}")
         ink = modern_style.app_palette(self.ui_manager.sync_manager.settings)[0]['text']
         self.btn_preview_copy.setIcon(self.ui_manager.get_theme_icon("copy.svg", is_dark))
         pal = modern_style.app_palette(self.ui_manager.sync_manager.settings)[0]
         # 본문 글자 위에 떠 있으므로 바탕을 칠하고 가는 테두리를 둡니다. (코드 블록의 복사 버튼처럼)
         self.btn_preview_copy.setStyleSheet(
-            f"QPushButton {{ border: 1px solid {pal['border']}; background: {pal['card']}; border-radius: 0px; padding: 0; }} "
+            f"QPushButton {{ border: 1px solid {pal['border']}; background: {pal['card']}; border-radius: {modern_style.r(8)}; padding: 0; }} "
             f"QPushButton:hover {{ border-color: {ink}; }}")
         self.btn_preview_fold.setStyleSheet(
-            f"QPushButton {{ border: none; background: transparent; border-radius: 0px; padding: 0 8px; color: {ink}; }} "
+            f"QPushButton {{ border: none; background: transparent; border-radius: {modern_style.r(8)}; padding: 0 8px; color: {ink}; }} "
             f"QPushButton:hover {{ background: {hover}; }}")
         self.btn_reminders.setIcon(self.ui_manager.get_theme_icon("alarm.svg", is_dark))
         self.btn_reminders.setStyleSheet(
-            f"QPushButton {{ border: none; background: transparent; border-radius: 0px; padding: 0 5px; color: {ink}; "
+            f"QPushButton {{ border: none; background: transparent; border-radius: {modern_style.r(8)}; padding: 0 5px; color: {ink}; "
             f"font-family: {modern_style.UI_FONT}; font-size: 9.5pt; font-weight: 700; }} "
             f"QPushButton:hover {{ background: {hover}; }}")
         self.b_del.setIcon(self.ui_manager.get_theme_icon("minus.svg", is_dark))
