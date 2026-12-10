@@ -1,0 +1,114 @@
+"""iOS 디자인에서 쓰는 가는 선 아이콘.
+
+시안에서 그린 모양 그대로(24×24 격자, 선 굵기 1.8, 끝 둥글게)를 코드로 갖고 있다가
+원하는 색·크기의 QIcon / QPixmap 으로 만들어 줍니다. 파일이 따로 필요 없습니다.
+"""
+
+from typing import Dict, Tuple
+
+from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QRectF, Qt
+from PyQt6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap
+from PyQt6.QtSvg import QSvgRenderer
+
+PATHS: Dict[str, str] = {
+    "pin": "M12 17v5M8 3h8l-1 6 3 3H6l3-3z",
+    "pin_on": "M12 17v5M8 3h8l-1 6 3 3H6l3-3z",
+    "up": "M6 15l6-6 6 6",
+    "down": "M6 9l6 6 6-6",
+    "more": "M5 12h.01M12 12h.01M19 12h.01",
+    "check": "M5 12.5l4.5 4.5L19 7",
+    "list": "M10 6h10M10 12h10M10 18h10M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17",
+    "bullet": "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+    "indent": "M3 5h18M10 10h11M10 15h11M3 19h18M3 9.5l3 2.5-3 2.5",
+    "outdent": "M3 5h18M10 10h11M10 15h11M3 19h18M6 9.5l-3 2.5 3 2.5",
+    "bell": "M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 003.4 0",
+    "lock": "M6 11h12v10H6zM8 11V7a4 4 0 018 0v4",
+    "unlock": "M6 11h12v10H6zM8 11V7a4 4 0 017.7-1.5",
+    "code": "M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14",
+    "copy": "M9 9h11v11H9zM5 15H4V4h11v1",
+    "search": "M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4",
+    "folder": "M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z",
+    "star": "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
+    "trash": "M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3",
+    "new": "M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z",
+    "sidebar": "M3 5h18v14H3zM9 5v14",
+    "gear": ("M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 "
+             "1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1"
+             "a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 "
+             "112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1"
+             "a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"),
+    "book": "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5",
+    "person": "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
+    "clock": "M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z",
+    "sun": "M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+    "moon": "M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z",
+    "minus": "M5 12h14",
+    "expand": "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
+    "close": "M6 6l12 12M18 6L6 18",
+    "plus": "M12 5v14M5 12h14",
+    "restore": "M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.7L3 8M3 3v5h5",
+    "sort": "M4 6h16M7 12h10M10 18h4",
+    "tag": "M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8zM7.5 7.5h.01",
+}
+# 채워서 그리는 아이콘 (켜진 상태)
+FILLED = {"pin_on", "star_on"}
+PATHS["star_on"] = PATHS["star"]
+
+_cache: Dict[Tuple[str, str, int, float], QIcon] = {}
+
+
+def _split(color: str) -> Tuple[str, float]:
+    """'#AARRGGBB' · 'rgba(r, g, b, a)' · '#RRGGBB' → ('#rrggbb', 불투명도). SVG 는 앞의 두 꼴을 모릅니다."""
+    text = color.strip()
+    if text.startswith("rgba"):
+        r, g, b, a = (float(v) for v in text[text.index("(") + 1:text.rindex(")")].split(","))
+        return QColor(int(r), int(g), int(b)).name(), a
+    c = QColor(text)
+    return c.name(), c.alphaF()
+
+
+def _svg(name: str, color: str) -> bytes:
+    d = PATHS.get(name, "")
+    hex_color, alpha = _split(color)
+    fill = hex_color if name in FILLED else "none"
+    width = "3.2" if name == "more" else "1.8"
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{d}" fill="{fill}" stroke="{hex_color}" '
+            f'opacity="{alpha:.3f}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/></svg>').encode()
+
+
+def pixmap(name: str, color: str, size: int = 16) -> QPixmap:
+    """이름(name)의 아이콘을 color 로, size×size 크기(논리 픽셀)로 그립니다. 고해상도 화면이면 그만큼 촘촘히."""
+    app = QGuiApplication.instance()
+    screen = QGuiApplication.primaryScreen() if app else None
+    scale = max(1.0, float(screen.devicePixelRatio())) if screen else 1.0
+    side = max(1, int(round(size * scale)))
+    pm = QPixmap(side, side)
+    pm.fill(Qt.GlobalColor.transparent)
+    renderer = QSvgRenderer(QByteArray(_svg(name, color)))
+    painter = QPainter(pm)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    renderer.render(painter, QRectF(0, 0, side, side))
+    painter.end()
+    pm.setDevicePixelRatio(scale)
+    return pm
+
+
+def icon(name: str, color: str, size: int = 16) -> QIcon:
+    """pixmap 을 QIcon 으로. 같은 이름·색·크기는 한 번만 그립니다."""
+    screen = QGuiApplication.primaryScreen() if QGuiApplication.instance() else None
+    scale = float(screen.devicePixelRatio()) if screen else 1.0
+    key = (name, color, size, scale)
+    if key not in _cache:
+        _cache[key] = QIcon(pixmap(name, color, size))
+    return _cache[key]
+
+
+def img_tag(name: str, color: str, size: int = 11) -> str:
+    """글자 사이에 넣는 작은 아이콘 (QLabel 서식 글자용 <img>)."""
+    pm = pixmap(name, color, size)
+    data = QByteArray()
+    buf = QBuffer(data)
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    pm.save(buf, "PNG")
+    b64 = bytes(data.toBase64()).decode()
+    return f'<img src="data:image/png;base64,{b64}" width="{size}" height="{size}" style="vertical-align:middle">'

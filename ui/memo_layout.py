@@ -77,6 +77,7 @@ class MemoLayoutMixin:
 
         # iOS 디자인에서만: 제목 줄 왼쪽의 작은 '폴더 · 고친 때' (제목은 그 아래 줄에 크게)
         self.lbl_meta = QLabel("")
+        self.lbl_meta.setTextFormat(Qt.TextFormat.RichText)
         self.lbl_meta.hide()
         ctrl.addWidget(self.lbl_meta)
         # iOS 디자인의 접은 메모(캡슐)에서만: 메모 색을 진하게 한 점

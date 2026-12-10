@@ -9,7 +9,7 @@ from ui.memo_editor import CodeHighlighter
 from ui import modern_style
 from ui import memo_geometry
 from PyQt6.QtCore import QPoint, Qt
-from PyQt6.QtGui import QColor, QFont, QIcon, QTextCursor
+from PyQt6.QtGui import QColor, QFont, QIcon, QPixmap, QTextCursor
 from utils.text_utils import is_html_content
 
 
@@ -80,6 +80,10 @@ class MemoApplyMixin:
         self._place_title(ios and not rolled)
         self._shape_format_bar(ios)
         self._capsule_marks(capsule)
+        if ios:
+            self._ios_icons()
+        if hasattr(self, 'refresh_progress'):
+            self.refresh_progress()                      # 진행 표시도 디자인·접힘에 맞게
         if not rolled:                                   # 접은 메모의 제목 크기는 접기 쪽에서 정합니다.
             self.title_edit.setStyleSheet(self._title_color_stylesheet(12.0))
 
@@ -116,10 +120,15 @@ class MemoApplyMixin:
             parts.append(f"{day} {'오전' if at.hour < 12 else '오후'} {(at.hour % 12) or 12}:{at.minute:02d}")
         except (TypeError, ValueError):
             pass
+        esc = lambda t: t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        parts = [esc(p) for p in parts]
         rem = reminders.describe(self.memo_data.get('reminder'))
         if rem:
-            parts.append("🔔 " + rem)
-        return " · ".join(parts)
+            from ui import ios_icons
+            color = QColor(self._memo_theme_palette()['text'])
+            color.setAlphaF(0.55)
+            parts.append(ios_icons.img_tag("bell", color.name(QColor.NameFormat.HexArgb), 11) + "&nbsp;" + esc(rem))
+        return "&nbsp;·&nbsp;".join(parts)
 
     def _shape_format_bar(self, ios: bool) -> None:
         """iOS: 서식 줄을 가운데 떠 있는 작은 캡슐로(버튼 몇 개만). 그 밖에는 원래 줄."""
@@ -132,6 +141,22 @@ class MemoApplyMixin:
             self.btn_reminder.hide()
         for b in (self.btn_fmt_bell, self.btn_fmt_lock, self.btn_fmt_more):
             b.setVisible(ios and not rolled)
+        aa = self.btn_toggle_sub_fmt
+        if ios and self.fmt_bar.indexOf(aa) != 0:          # 시안 순서: Aa · 체크 · 글머리 · 들여쓰기 | 알림 · 잠금 · ⋯
+            self._aa_index = self.fmt_bar.indexOf(aa)
+            self.fmt_bar.removeWidget(aa)
+            self.fmt_bar.insertWidget(0, aa)
+            self.fmt_bar.removeWidget(self.btn_check)
+            self.fmt_bar.insertWidget(1, self.btn_check)
+        elif not ios and getattr(self, '_aa_index', None) is not None:
+            self.fmt_bar.removeWidget(aa)
+            self.fmt_bar.insertWidget(self._aa_index, aa)
+            self.fmt_bar.removeWidget(self.btn_check)
+            self.fmt_bar.insertWidget(self.fmt_bar.indexOf(self.btn_num) + 1, self.btn_check)
+            self._aa_index = None
+            aa.setText("Aa ▾" if not self.sub_fmt_widget.isVisible() else "Aa ▴")
+            self.lbl_alarm.setPixmap(QPixmap())
+            self.lbl_alarm.setText("⏰")
         layout = self.content_container.layout()
         if ios:
             self.fmt_widget.setFixedWidth(self.fmt_widget.sizeHint().width())
@@ -157,12 +182,33 @@ class MemoApplyMixin:
             h, s, v, _ = c.getHsvF()
             dot = QColor.fromHsvF(max(h, 0.0), 0.75 if s > 0.05 else 0.0, 0.85 if s > 0.05 else 0.55)
             self.lbl_dot.setStyleSheet(f"color: {dot.name()}; font-size: 10pt; background: transparent;")
-            self.btn_min.setIcon(QIcon())
-            self.btn_min.setText("⌄")
-        elif self.btn_min.text():
-            self.btn_min.setText("")
+        elif not self.is_ios_look():
             self._apply_icons(self.memo_data.get('is_pinned', False), self.memo_data.get('is_code_memo', False),
                               self.is_dark_bg(), self._is_rolled_up)
+
+    def _ios_icons(self) -> None:
+        """iOS 디자인: 시안의 가는 선 아이콘(고정·접기/펴기·⋯, 서식 캡슐의 버튼들)."""
+        from ui import ios_icons
+        from PyQt6.QtCore import QSize
+        ink = QColor("#FFFFFF" if self.is_dark_bg() else "#1C1C1E")
+        soft = QColor(ink)
+        soft.setAlphaF(0.66)
+        soft_name, ink_name = soft.name(QColor.NameFormat.HexArgb), ink.name()
+        pinned = bool(self.memo_data.get('is_pinned', False))
+        rolled = self._is_rolled_up
+        pairs = [(self.btn_pin, "pin_on" if pinned else "pin", ink_name if pinned else soft_name, 15),
+                 (self.btn_min, "down" if rolled else "up", soft_name, 15),
+                 (self.btn_more, "more", soft_name, 15),
+                 (self.btn_bullet, "bullet", ink_name, 18), (self.btn_check, "list", ink_name, 18),
+                 (self.btn_indent, "indent", ink_name, 18), (self.btn_fmt_bell, "bell", ink_name, 18),
+                 (self.btn_fmt_lock, "lock", ink_name, 18), (self.btn_fmt_more, "more", ink_name, 18)]
+        for btn, name, color, size in pairs:
+            btn.setText("")
+            btn.setIcon(ios_icons.icon(name, color, size))
+            btn.setIconSize(QSize(size, size))
+        self.btn_toggle_sub_fmt.setText("Aa")
+        self.lbl_alarm.setText("")
+        self.lbl_alarm.setPixmap(ios_icons.pixmap("bell", soft_name, 14))
 
     def show_lock_menu(self) -> None:
         """서식 캡슐의 🔒: 암호 걸기·잠그기·바꾸기 메뉴."""

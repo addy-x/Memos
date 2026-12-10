@@ -174,13 +174,26 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
     def refresh_progress(self) -> None:
         """제목 줄의 진행 표시('☐ 3/5', 다 끝내면 '☑ 5/5')를 지금 본문에 맞춥니다. 체크리스트가 없거나 잠긴 메모면 숨깁니다."""
         text = "" if self.is_sealed() else self.text_edit.check_marks.progress_label()
-        if text != self.lbl_progress.text() or self.lbl_progress.isHidden() == bool(text):
+        ios_pill = self.is_ios_look() and not self._is_rolled_up and bool(text)
+        key = (text, ios_pill)
+        if key != getattr(self, '_progress_key', None) or self.lbl_progress.isHidden() == bool(text):
+            self._progress_key = key
             ink = self._memo_theme_palette()['text']
+            back = modern_style.rgba(ink, 0.10)
+            if ios_pill:                                  # iOS: 목록 아이콘 + 숫자, 노란 알약 (흑백은 회색)
+                from ui import ios_icons
+                colors = modern_style.app_colors(self.memo_window_get_settings())
+                back = modern_style.rgba(ink, 0.10) if colors["neo"] else "rgba(255, 204, 0, 0.45)"
+                shown = ios_icons.img_tag("list", ink, 12) + "&nbsp;" + text.split(" ", 1)[-1]
+                self.lbl_progress.setTextFormat(Qt.TextFormat.RichText)
+            else:
+                shown = text
+                self.lbl_progress.setTextFormat(Qt.TextFormat.PlainText)
             self.lbl_progress.setStyleSheet(
-                f"color: {ink}; background: {modern_style.rgba(ink, 0.10)}; padding: 1px 6px; font-size: 8.5pt; "
+                f"color: {ink}; background: {back}; padding: 1px 8px; font-size: 8.5pt; "
                 f"border-radius: {modern_style.r(10)}; "
                 f"font-weight: 700; font-family: {modern_style.UI_FONT};")
-            self.lbl_progress.setText(text)
+            self.lbl_progress.setText(shown)
             self.lbl_progress.setVisible(bool(text))
 
     # ── 알림 ─────────────────────────────────────────────────────────────────
@@ -250,7 +263,8 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
     def toggle_sub_fmt_panel(self) -> None:
         is_vis = self.sub_fmt_widget.isVisible()
         self.sub_fmt_widget.setVisible(not is_vis)
-        self.btn_toggle_sub_fmt.setText("Aa ▾" if not is_vis else "Aa ▴")      # 위로 열리고(▴) 아래로 닫힘(▾)
+        if not self.is_ios_look():
+            self.btn_toggle_sub_fmt.setText("Aa ▾" if not is_vis else "Aa ▴")      # 위로 열리고(▴) 아래로 닫힘(▾)
         if is_vis:
             self.title_edit.deselect()
             self.text_edit.setFocus()                   # 닫으면 본문으로 돌아감

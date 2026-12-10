@@ -20,13 +20,14 @@ import datetime
 from typing import Any, Dict, List, Optional
 
 from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QTextBlockFormat, QTextCursor
+from PyQt6.QtGui import QColor, QIcon, QTextBlockFormat, QTextCursor
 from PyQt6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                              QListWidgetItem, QMenu, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
 from core import folders, reminders
 from ui import checklist, modern_style
 from ui.check_marks import CheckEdit
+from ui import ios_icons
 from utils.text_utils import clean_plain_text, extract_hashtags
 
 NOTES_YELLOW = "#FFCC00"          # iOS 메모의 노랑 (컬러판의 고른 줄·체크 표시)
@@ -111,8 +112,10 @@ class _Row(QWidget):
         top = QHBoxLayout()
         top.setSpacing(6)
         title = str(m.get('title', '')).strip() or "(제목 없음)"
-        marks = ("  </>" if m.get('is_code_memo') else "") + ("  🔒" if sealed(m) else "")
-        t = QLabel(title + marks)
+        marks = (" " + ios_icons.img_tag("code", muted, 12) if m.get('is_code_memo') else "") + \
+                (" " + ios_icons.img_tag("lock", muted, 12) if sealed(m) else "")
+        t = QLabel(_esc(title) + marks)
+        t.setTextFormat(Qt.TextFormat.RichText)
         t.setStyleSheet(f"color: {ink}; font-weight: 700; font-size: 10.5pt;")
         top.addWidget(t, 1)
         content = m.get('content', '')
@@ -133,11 +136,12 @@ class _Row(QWidget):
         lay.addWidget(second)
         bits = []
         folder = folders.folder_of(m)
-        bits.append("🗀 " + (folder or "미분류"))
+        bits.append(ios_icons.img_tag("folder", muted, 11) + "&nbsp;" + _esc(folder or "미분류"))
         rem = reminders.describe(m.get('reminder'))
         if rem:
-            bits.append("◷ " + rem)
-        third = QLabel("  ·  ".join(bits))
+            bits.append(ios_icons.img_tag("bell", muted, 11) + "&nbsp;" + _esc(rem))
+        third = QLabel("&nbsp;·&nbsp;".join(bits))
+        third.setTextFormat(Qt.TextFormat.RichText)
         third.setStyleSheet(f"color: {muted}; font-size: 8.5pt;")
         lay.addWidget(third)
         for label in (t, second, third):                 # 긴 글은 칸 너비에서 잘림 (진행 표시는 그대로)
@@ -190,19 +194,10 @@ class IosExplorerView(QFrame):
         top = QHBoxLayout()
         top.setSpacing(8)
         ex = self.ex
-        # 창 버튼: 닫기·최소화·최대화 (iOS 디자인에는 제목 줄이 없어 사이드바 위에 둠)
-        for key, tip, slot in (("close", "닫기", ex.close), ("min", "최소화", ex.showMinimized), ("max", "최대화/복원", ex.toggle_maximize)):
-            dot = QPushButton("")
-            dot.setObjectName(f"Dot_{key}")
-            dot.setToolTip(tip)
-            dot.setFixedSize(13, 13)
-            dot.setCursor(Qt.CursorShape.PointingHandCursor)
-            dot.clicked.connect(slot)
-            top.addWidget(dot)
         top.addStretch()
-        self.btn_pin = self._small("📌", "항상 위에 고정", ex.toggle_explorer_pin)
-        self.btn_theme = self._small("◐", "라이트/다크", ex.toggle_app_theme)
-        self.btn_gear = self._small("⚙", "환경설정", ex.ui_manager.toggle_settings)
+        self.btn_pin = self._small("", "항상 위에 고정", ex.toggle_explorer_pin)
+        self.btn_theme = self._small("", "라이트/다크", ex.toggle_app_theme)
+        self.btn_gear = self._small("", "환경설정", ex.ui_manager.toggle_settings)
         for b in (self.btn_pin, self.btn_theme, self.btn_gear):
             top.addWidget(b)
         lay.addLayout(top)
@@ -221,6 +216,7 @@ class IosExplorerView(QFrame):
         lay.addWidget(self.tag_box)
         self.btn_trash = QPushButton("")
         self.btn_trash.setObjectName("NavRow")
+        self.btn_trash.setIconSize(QSize(16, 16))
         self.btn_trash.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_trash.clicked.connect(self._toggle_trash)
         lay.addWidget(self.btn_trash)
@@ -235,8 +231,8 @@ class IosExplorerView(QFrame):
         lay.setSpacing(8)
         top = QHBoxLayout()
         top.addStretch()
-        self.btn_code = self._small("</>", "새 코드 메모", self.ex.ui_manager.create_code_memo)
-        self.btn_new = self._small("✎", "새 메모", self.ex.ui_manager.create_empty_memo)
+        self.btn_code = self._small("", "새 코드 메모", self.ex.ui_manager.create_code_memo)
+        self.btn_new = self._small("", "새 메모", self.ex.ui_manager.create_empty_memo)
         top.addWidget(self.btn_code)
         top.addWidget(self.btn_new)
         lay.addLayout(top)
@@ -248,7 +244,8 @@ class IosExplorerView(QFrame):
         lay.addWidget(self.count)
         self.search = QLineEdit()
         self.search.setObjectName("IosSearch")
-        self.search.setPlaceholderText("🔍  검색")
+        self.search.setPlaceholderText("검색")
+        self.search_icon = self.search.addAction(QIcon(), QLineEdit.ActionPosition.LeadingPosition)
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.ex.s_in.setText)        # 탐색기의 검색(제목·내용)을 그대로 씀
         lay.addWidget(self.search)
@@ -287,15 +284,22 @@ class IosExplorerView(QFrame):
         top = QHBoxLayout()
         top.setSpacing(8)
         top.addStretch()
-        self.btn_fav = self._small("☆", "즐겨찾기", lambda: self._act(self.ex.toggle_fav))
-        self.btn_bell = self._small("🔔", "알림", lambda: self._act(self.ex.edit_reminder))
-        self.btn_more = self._small("⋯", "더 보기", self._more_menu)
+        self.btn_fav = self._small("", "즐겨찾기", lambda: self._act(self.ex.toggle_fav))
+        self.btn_bell = self._small("", "알림", lambda: self._act(self.ex.edit_reminder))
+        self.btn_more = self._small("", "더 보기", self._more_menu)
         self.btn_open = QPushButton("메모 열기")
         self.btn_open.setObjectName("Primary")
         self.btn_open.setFixedHeight(30)
         self.btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_open.clicked.connect(self.open_memo)
         for b in (self.btn_fav, self.btn_bell, self.btn_more, self.btn_open):
+            top.addWidget(b)
+        # 창 버튼: 최소화·최대화·닫기 (iOS 디자인에는 제목 줄이 없어 오른쪽 위에 회색 원으로)
+        top.addSpacing(10)
+        self.btn_win_min = self._small("", "최소화", self.ex.showMinimized)
+        self.btn_win_max = self._small("", "최대화/복원", self.ex.toggle_maximize)
+        self.btn_win_close = self._small("", "닫기", self.ex.close)
+        for b in (self.btn_win_min, self.btn_win_max, self.btn_win_close):
             top.addWidget(b)
         lay.addLayout(top)
         self.meta = QLabel("")
@@ -370,7 +374,10 @@ class IosExplorerView(QFrame):
 
         ink = modern_style.app_colors(ex.ui_manager.sync_manager.settings)["ink"]
 
-        def add(text: str, count: Any, key: str, indent: int = 0, selectable: bool = True) -> None:
+        settings = ex.ui_manager.sync_manager.settings
+        tint = ink if modern_style.app_colors(settings)["neo"] else ("#FFD60A" if modern_style.app_palette(settings)[1] else "#E8A800")
+
+        def add(text: str, count: Any, key: str, indent: int = 0, selectable: bool = True, icon: str = "") -> None:
             item = QListWidgetItem("" if selectable else text)
             item.setData(MEMO_ROLE, key)
             if not selectable:
@@ -383,6 +390,11 @@ class IosExplorerView(QFrame):
             row.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             row_l = QHBoxLayout(row)
             row_l.setContentsMargins(10 + 16 * indent, 0, 10, 0)
+            if icon:
+                pic = QLabel()
+                pic.setPixmap(ios_icons.pixmap(icon, tint, 17))
+                pic.setFixedWidth(22)
+                row_l.addWidget(pic)
             name = QLabel(text)
             name.setStyleSheet(f"color: {ink}; font-size: 10pt;")
             row_l.addWidget(name, 1)
@@ -396,15 +408,15 @@ class IosExplorerView(QFrame):
             if key == self._nav_key():
                 self.nav.setCurrentItem(item)
 
-        add("🗀  전체 메모", len(everything), "all")
-        add("☆  즐겨찾기", sum(1 for m in everything if m.get('is_favorite')), "fav")
-        add("◷  알림 예정", sum(1 for m in everything if reminders.normalize(m.get('reminder'))), "reminder")
+        add("전체 메모", len(everything), "all", icon="folder")
+        add("즐겨찾기", sum(1 for m in everything if m.get('is_favorite')), "fav", icon="star")
+        add("알림 예정", sum(1 for m in everything if reminders.normalize(m.get('reminder'))), "reminder", icon="bell")
         add("폴더", "", "", selectable=False)
         for path in names:
-            add("🗀  " + folders.leaf(path), counts.get(path, 0), "folder:" + path, indent=folders.depth(path))
-        add("🗀  미분류", counts.get(folders.UNFILED, sum(1 for m in everything if not folders.folder_of(m))),
-            "folder:" + folders.UNFILED)
-        add("＋  새 폴더…", "", "new")
+            add(folders.leaf(path), counts.get(path, 0), "folder:" + path, indent=folders.depth(path), icon="folder")
+        add("미분류", counts.get(folders.UNFILED, sum(1 for m in everything if not folders.folder_of(m))),
+            "folder:" + folders.UNFILED, icon="folder")
+        add("새 폴더…", "", "new", icon="plus")
         tags = sorted({t for m in everything if not sealed(m) for t in extract_hashtags(str(m.get('content', '')))})
         while self.tag_grid.count():
             w = self.tag_grid.takeAt(0).widget()
@@ -422,7 +434,8 @@ class IosExplorerView(QFrame):
             self.tag_grid.addWidget(chip, 1 + i // 3, i % 3)
         self.tag_box.setVisible(bool(tags))
         trash = len(ex.ui_manager.sync_manager.load_trash_memos())
-        self.btn_trash.setText(f"🗑  {'목록으로 돌아가기' if ex.is_trash_mode else '휴지통'}\t{trash if not ex.is_trash_mode else ''}")
+        self.btn_trash.setIcon(ios_icons.icon("restore" if ex.is_trash_mode else "trash", tint, 16))
+        self.btn_trash.setText(f"  {'목록으로 돌아가기' if ex.is_trash_mode else '휴지통'}\t{trash if not ex.is_trash_mode else ''}")
 
     def _nav_key(self) -> str:
         if self.ex.is_trash_mode or self.scope == "tag":
@@ -621,19 +634,27 @@ class IosExplorerView(QFrame):
 
     # ── 모양 ─────────────────────────────────────────────────────────────────
     def _apply_icons(self, dark: bool, ink: str) -> None:
-        """원 버튼에 앱의 아이콘(SVG)을 글자색으로 입힙니다. 컬러 이모지는 흑백 디자인에서 튀므로 쓰지 않습니다."""
-        ui = self.ex.ui_manager
-        if not hasattr(ui, 'get_theme_icon'):
-            return
+        """원 버튼에 시안의 가는 선 아이콘을 입힙니다. (컬러 이모지는 흑백 디자인에서 튀므로 쓰지 않음)"""
+        settings = self.ex.ui_manager.sync_manager.settings
+        mono = modern_style.app_colors(settings)["neo"]
+        soft = QColor(ink)
+        soft.setAlphaF(0.7)
+        soft_name = soft.name(QColor.NameFormat.HexArgb)
+        tint = ink if mono else ("#FFD60A" if dark else "#E8A800")
         pinned = bool(getattr(self.ex, 'is_pinned', False))
         fav = self.btn_fav.property("fav") is True
-        pairs = ((self.btn_pin, f"pin_icon_{pinned}.svg"), (self.btn_theme, "litemode.svg" if dark else "darkmod.svg"),
-                 (self.btn_gear, "setting.svg"), (self.btn_bell, "alarm.svg"), (self.btn_code, "codememo.svg"),
-                 (self.btn_fav, "star_true.svg" if fav else "star_false.svg"))
-        for btn, svg in pairs:
+        pairs = ((self.btn_pin, "pin_on" if pinned else "pin", ink if pinned else soft_name),
+                 (self.btn_theme, "sun" if dark else "moon", soft_name), (self.btn_gear, "gear", soft_name),
+                 (self.btn_code, "code", tint), (self.btn_new, "new", tint),
+                 (self.btn_fav, "star_on" if fav else "star", tint if fav else soft_name),
+                 (self.btn_bell, "bell", soft_name), (self.btn_more, "more", soft_name),
+                 (self.btn_win_min, "minus", soft_name), (self.btn_win_max, "expand", soft_name),
+                 (self.btn_win_close, "close", soft_name))
+        for btn, name, color in pairs:
             btn.setText("")
-            btn.setIcon(ui.get_theme_icon(svg, dark, override_color=ink))
-            btn.setIconSize(QSize(15, 15))
+            btn.setIcon(ios_icons.icon(name, color, 16))
+            btn.setIconSize(QSize(16, 16))
+        self.search_icon.setIcon(ios_icons.icon("search", soft_name, 15))
 
     def apply_style(self) -> None:
         settings = self.ex.ui_manager.sync_manager.settings
@@ -659,9 +680,6 @@ class IosExplorerView(QFrame):
                 font-size: 11pt; font-family: {font}; }}
             QPushButton#Round:hover {{ background: {modern_style.rgba(ink, 0.14)}; }}
             QPushButton#Round:disabled {{ color: {modern_style.rgba(ink, 0.3)}; }}
-            QPushButton#Dot_close {{ background: #FF5F57; border: none; border-radius: 6px; }}
-            QPushButton#Dot_min {{ background: #FEBC2E; border: none; border-radius: 6px; }}
-            QPushButton#Dot_max {{ background: #28C840; border: none; border-radius: 6px; }}
             QPushButton#Primary {{ background: {c['strong']}; color: {c['on_strong']}; border: none; border-radius: 15px;
                 padding: 0 16px; font-weight: 700; font-family: {font}; }}
             QPushButton#Primary:disabled {{ background: {modern_style.rgba(ink, 0.15)}; }}
