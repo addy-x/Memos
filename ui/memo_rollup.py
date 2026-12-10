@@ -93,13 +93,9 @@ class MemoRollupMixin:
         finally:
             self._applying_geometry = False
         self.remember_geometry()
-        # 본문 영역이 제자리를 잡은 뒤에 가림막(잠긴 메모의 암호 칸)을 그 위에 맞춥니다.
-        for holder in (self.bg, self):
-            if holder.layout():
-                holder.layout().activate()
-        if hasattr(self, 'lock_overlay'):
-            self.lock_overlay.refresh()
-            QTimer.singleShot(0, self.lock_overlay.refresh)
+        # 제목 줄 버튼은 아래에서 배치를 다시 계산하기 전에 접힘 상태에 맞춰 둡니다.
+        # 숨길 버튼(최대화 등)이 보이는 채로 계산하면 그 폭이 창의 최소 폭으로 굳어
+        # 접은 메모를 그보다 좁게 줄일 수 없게 됩니다.
         self.btn_min.setToolTip("펼치기 (Ctrl+M)" if rolled else "접기 (Ctrl+M)")
         self.btn_max.setVisible(not rolled and not self.is_ios_look())
         show_code_controls = not rolled and bool(self.memo_data.get('is_code_memo', False))
@@ -109,6 +105,13 @@ class MemoRollupMixin:
             self.refresh_reminder_badge()
         if hasattr(self, 'btn_more'):
             self.apply_style_chrome()          # iOS: 접으면 캡슐, 펴면 원래 버튼
+        # 본문 영역이 제자리를 잡은 뒤에 가림막(잠긴 메모의 암호 칸)을 그 위에 맞춥니다.
+        for holder in (self.bg, self):
+            if holder.layout():
+                holder.layout().activate()
+        if hasattr(self, 'lock_overlay'):
+            self.lock_overlay.refresh()
+            QTimer.singleShot(0, self.lock_overlay.refresh)
 
     def _box(self) -> tuple:
         return self.x(), self.y(), self.width(), self.height()
