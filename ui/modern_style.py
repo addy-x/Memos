@@ -226,6 +226,7 @@ def scrollbars(is_dark: bool) -> str:
 
 def menu_qss(settings: Dict[str, Any]) -> str:
     """우클릭·트레이 메뉴. (앱 색 테마를 따름)"""
+    set_ui_style(style_of(settings))                 # 모서리 둥글기(r)가 이 설정의 디자인을 따르게
     pal, _ = app_palette(settings)
     on_bg, on_text = (pal['text'], pal['bg']) if is_neo(settings) else (pal['accent'], pal['highlight_text'])
     return (f"QMenu {{ background: {pal['card']}; color: {pal['text']}; border: 1px solid {pal['border']}; "
@@ -235,12 +236,18 @@ def menu_qss(settings: Dict[str, Any]) -> str:
 
 def popup_qss(settings: Dict[str, Any]) -> str:
     """빠른 검색 창·알림 팝업처럼 잠깐 떴다 사라지는 작은 창. (앱 색 테마를 따르며, 디자인 스타일에 따라 강조색이 달라짐)"""
+    set_ui_style(style_of(settings))                 # 모서리 둥글기(r)가 이 설정의 디자인을 따르게
     pal, is_dark = app_palette(settings)
     neo = is_neo(settings)
     on_bg, on_text = (pal['text'], pal['bg']) if neo else (pal['accent'], pal['highlight_text'])
     soft = _tint(is_dark, 0.08) if neo else _rgba(pal['accent'], 0.16)
+    # iOS: 고른 결과는 왼쪽 막대 없이 둥근 바탕으로 (Spotlight 처럼)
+    ios_items = (f"QListWidget::item {{ border-left: none; border-radius: 10px; }} "
+                 f"QListWidget::item:selected {{ border-left: none; background: {_rgba(on_bg, 0.16)}; }}"
+                 if is_ios(settings) else "")
     return f"""
-        QWidget#QuickSearch, QWidget#ReminderPopup {{ background: {pal['card']}; border: 1px solid {pal['text'] if neo else pal['border']}; }}
+        QWidget#QuickSearch, QWidget#ReminderPopup {{ background: {pal['card']}; border: 1px solid {pal['text'] if neo else pal['border']};
+            border-radius: {r(16)}; }}
         QLabel {{ color: {pal['text']}; background: transparent; font-family: {UI_FONT}; font-size: 10pt; }}
         QLabel[role="hint"] {{ color: {_muted(is_dark)}; font-size: 9pt; }}
         QLabel[role="title"] {{ font-size: 11.5pt; font-weight: 700; }}
@@ -254,6 +261,7 @@ def popup_qss(settings: Dict[str, Any]) -> str:
         }}
         QListWidget::item {{ padding: 6px 10px; border-left: 3px solid transparent; }}
         QListWidget::item:selected {{ background: {soft}; color: {pal['text']}; border-left: 3px solid {on_bg}; }}
+        {ios_items}
         QPushButton {{
             padding: 6px 10px; border: 1px solid {pal['border']}; border-radius: {r(8)}; background: transparent;
             color: {pal['text']}; font-size: 9.5pt; font-weight: 600; font-family: {UI_FONT};
@@ -262,6 +270,17 @@ def popup_qss(settings: Dict[str, Any]) -> str:
         QPushButton[role="primary"] {{ background: {on_bg}; border-color: {on_bg}; color: {on_text}; }}
         {scrollbars(is_dark)}
     """
+
+
+def round_window(widget: Any, settings: Dict[str, Any], radius: int = 16) -> None:
+    """테두리 없는 작은 창(빠른 검색·알림 팝업)의 모서리를 iOS 디자인에서만 둥글게 잘라 냅니다."""
+    from PyQt6.QtGui import QPainterPath, QRegion
+    if not is_ios(settings):
+        widget.clearMask()
+        return
+    path = QPainterPath()
+    path.addRoundedRect(0, 0, widget.width(), widget.height(), radius, radius)
+    widget.setMask(QRegion(path.toFillPolygon().toPolygon()))
 
 
 def checkbox_icon(color: str, size: int = 16) -> QIcon:
@@ -285,12 +304,14 @@ def checkbox_icon(color: str, size: int = 16) -> QIcon:
 
 def dialog_qss(settings: Dict[str, Any]) -> str:
     """확인·입력처럼 탐색기 위에 뜨는 화면과 대화상자. (앱 색 테마를 따름)"""
+    set_ui_style(style_of(settings))                 # 모서리 둥글기(r)가 이 설정의 디자인을 따르게
     pal, is_dark = app_palette(settings)
     return _form_qss(pal, is_dark, is_neo(settings), pal['input'] if is_dark else pal['bg'])
 
 
 def memo_form_qss(w: Any) -> str:
     """메모 옆에 붙는 패널 안의 입력 화면. 앱 색 테마가 아니라 그 메모의 바탕색과 글자색을 따릅니다."""
+    set_ui_style(style_of(w.memo_window_get_settings()))
     colors = memo_colors(w)
     base = w._memo_theme_palette()
     pal = dict(base, card=colors["bg"], bg=colors["bg"], border=rgba(colors["ink"], 0.30))

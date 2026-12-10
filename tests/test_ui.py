@@ -1039,6 +1039,21 @@ class DesignStyleTest(UiTestCase):
         self.assertEqual(self._sheets(ex, win, w)[:4], modern_sheets)
         self.assertEqual(ex.title_label.styleSheet(), modern_title)
 
+    def test_ios_rounds_the_quick_search_window(self) -> None:
+        from ui import modern_style
+        from ui.quick_search import QuickSearch
+        self.sm.settings["ui_style"] = "ios"
+        self.assertIn("border-radius: 16px", modern_style.popup_qss(self.sm.settings))
+        q = QuickSearch(self.ui)
+        q.popup()
+        self.assertFalse(q.mask().isEmpty())                                         # 둥글게 잘라 냄
+        q.hide()
+        self.sm.settings["ui_style"] = "modern"
+        q.popup()
+        self.assertTrue(q.mask().isEmpty())
+        self.assertNotRegex(modern_style.popup_qss(self.sm.settings), r"border-radius: [1-9]")
+        q.hide()
+
     def test_ios_explorer_uses_three_columns(self) -> None:
         from ui.explorer_ios import SUBTITLE_ROLE
         ex = self.explorer()

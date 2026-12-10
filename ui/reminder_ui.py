@@ -568,6 +568,7 @@ class ReminderPopup(QWidget):
         self.setObjectName("ReminderPopup")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(modern_style.popup_qss(settings))
+        self._settings = settings
         self.setFixedWidth(340)
 
         layout = QVBoxLayout(self)
@@ -612,6 +613,10 @@ class ReminderPopup(QWidget):
 
         self.adjustSize()
         self.place(settings, (self.height() + POPUP_GAP) * slot)
+
+    def resizeEvent(self, event: Any) -> None:
+        modern_style.round_window(self, self._settings)          # iOS: 둥근 모서리
+        super().resizeEvent(event)
 
     def place(self, settings: Dict[str, Any], stacked: int = 0) -> None:
         """환경설정에서 고른 모니터의 모서리에 놓습니다. stacked 는 먼저 떠 있는 알림 창들이 차지한 높이."""

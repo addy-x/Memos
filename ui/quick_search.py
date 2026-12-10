@@ -52,6 +52,7 @@ class QuickSearch(QWidget):
         self._memos = sm.load_local_memos()
         self._texts = {}
         self.setStyleSheet(modern_style.popup_qss(sm.settings))
+        modern_style.round_window(self, sm.settings)
         self.input.clear()
         self.refresh_results()
         screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
@@ -146,6 +147,10 @@ class QuickSearch(QWidget):
                 self.hide()
                 return True
         return False
+
+    def resizeEvent(self, event: Any) -> None:
+        modern_style.round_window(self, self.ui_manager.sync_manager.settings)
+        super().resizeEvent(event)
 
     def changeEvent(self, event: Any) -> None:
         # 다른 창을 누르면 닫습니다.
