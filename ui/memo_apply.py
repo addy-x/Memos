@@ -2,6 +2,9 @@
 
 (MemoWindow 에 섞어 쓰는 부분)
 """
+import re
+
+from core import reminders
 from ui.memo_editor import CodeHighlighter
 from ui import modern_style
 from ui import memo_geometry
@@ -57,9 +60,20 @@ class MemoApplyMixin:
         iOS: 닫기·최대화 버튼 대신 ⋯ 버튼(메뉴 안에 닫기·최대화), 서식 줄은 여백을 둔 캡슐."""
         ios = self.is_ios_look()
         rolled = self._is_rolled_up
+        capsule = ios and rolled
         self.btn_close.setVisible(not ios)
         self.btn_max.setVisible(not ios and not rolled)
-        self.btn_more.setVisible(ios)
+        # 접은 메모(캡슐)는 제목·진행·자물쇠·알림과 펼치기 버튼만. 메뉴는 제목을 오른쪽 클릭해 엽니다.
+        self.btn_more.setVisible(ios and not rolled)
+        self.btn_pin.setVisible(not capsule)
+        self.lbl_alarm.setVisible(capsule and bool(reminders.normalize(self.memo_data.get('reminder'))))
+        self.lbl_alarm.setToolTip("알림: " + reminders.describe(self.memo_data.get('reminder')))
+        if ios:
+            radius = max(8, self.height() // 2) if capsule else 16
+            if capsule:                                   # 캡슐의 둥근 끝에 제목이 붙지 않게 왼쪽을 더 띄움
+                m = self.bg_layout.contentsMargins()
+                self.bg_layout.setContentsMargins(18, m.top(), 8, m.bottom())
+            self.bg.setStyleSheet(re.sub(r"border-radius: \d+px", f"border-radius: {radius}px", self.bg.styleSheet()))
         self.fmt_bar.setContentsMargins(*((8, 3, 8, 3) if ios else (0, 4, 0, 0)))
         if not ios:
             self.fmt_widget.setStyleSheet("")

@@ -107,6 +107,8 @@ class MemoRollupMixin:
             control.setVisible(show_code_controls)
         if hasattr(self, 'btn_reminder'):
             self.refresh_reminder_badge()
+        if hasattr(self, 'btn_more'):
+            self.apply_style_chrome()          # iOS: 접으면 캡슐, 펴면 원래 버튼
 
     def _box(self) -> tuple:
         return self.x(), self.y(), self.width(), self.height()

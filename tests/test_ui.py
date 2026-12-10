@@ -1049,10 +1049,13 @@ class DesignStyleTest(UiTestCase):
         self.assertTrue(w.btn_more.isVisibleTo(w))
         self.assertIn("FormatBar", w.fmt_widget.styleSheet())                       # 캡슐 서식 줄
         self.assertIn("font-size:15.0pt", w.title_edit.styleSheet().replace(" ", ""))  # 큰 제목
+        w.toggle_rollup()                                                           # 접으면 캡슐
+        self.assertFalse(w.btn_max.isVisibleTo(w) or w.btn_pin.isVisibleTo(w) or w.btn_more.isVisibleTo(w))
+        self.assertIn(f"border-radius: {w.height() // 2}px", w.bg.styleSheet())
         w.toggle_rollup()
         self.assertFalse(w.btn_max.isVisibleTo(w))
-        w.toggle_rollup()
-        self.assertFalse(w.btn_max.isVisibleTo(w))
+        self.assertTrue(w.btn_pin.isVisibleTo(w) and w.btn_more.isVisibleTo(w))
+        self.assertIn("border-radius: 16px", w.bg.styleSheet())
         self.sm.settings["ui_style"] = "modern"
         w.apply_look()
         self.assertTrue(w.btn_close.isVisibleTo(w) and w.btn_max.isVisibleTo(w))

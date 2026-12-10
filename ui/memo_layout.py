@@ -125,6 +125,11 @@ class MemoLayoutMixin:
         self.lbl_progress.hide()
         ctrl.addWidget(self.lbl_progress)
 
+        # iOS 디자인의 접은 메모(캡슐)에서만: 알림이 걸려 있음을 알리는 시계. (펼친 메모는 서식 줄 오른쪽에 알림 시각이 보임)
+        self.lbl_alarm = QLabel("⏰")
+        self.lbl_alarm.hide()
+        ctrl.addWidget(self.lbl_alarm)
+
         # 핀 버튼
         self.btn_pin = QPushButton("")
         self.btn_pin.setFixedSize(28, 26)
