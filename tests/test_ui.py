@@ -1183,6 +1183,53 @@ class DesignStyleTest(UiTestCase):
             self.ui.explorer_window = None
             self.assertEqual(self.sm.settings["explorer_geom"][2], 700)                  # 저장하는 크기도 그대로
 
+    def test_ios_preview_tags_wrap_instead_of_overlapping(self) -> None:
+        self.sm.save_memo_locally({"id": "memo-many", "title": "태그", "content": " ".join(f"#긴태그이름{i}" for i in range(9))})
+        self.sm.settings.update(ui_style="ios", ios_preview_open=True)
+        ex = self.explorer()
+        ex.show()
+        view = ex.ios_view
+        view._on_nav(next(view.nav.item(i) for i in range(view.nav.count())
+                          if view.nav.item(i).data(Qt.ItemDataRole.UserRole) == "tag:#긴태그이름0"))
+        for width in (1200, 700):
+            ex.resize(width, ex.height())
+            _app.processEvents()
+            spots = [chip.geometry() for chip in view.tags.chips]
+            self.assertEqual(len(spots), 9)
+            for i, spot in enumerate(spots):
+                self.assertTrue(view.tags.rect().contains(spot), width)
+                self.assertFalse(any(spot.intersects(other) for other in spots[:i]), width)
+
+    def test_ios_sidebar_lists_every_tag_and_picks_one_across_folders(self) -> None:
+        from PyQt6.QtGui import QTextDocument
+        from PyQt6.QtWidgets import QLabel
+        doc = QTextDocument()
+        doc.setHtml("<p><b>#서식태그</b> 글</p>")                                    # 서식이 든 메모의 태그도 찾음
+        self.sm.save_memo_locally({"id": "memo-many", "title": "많은 태그", "folder": "개인", "content": " ".join(f"#가{i:02d}" for i in range(20))})
+        self.sm.save_memo_locally({"id": "memo-html", "title": "서식", "folder": "업무", "content": doc.toHtml()})
+        self.sm.save_memo_locally({"id": "memo-two", "title": "둘", "folder": "업무", "content": "#가03 #가03"})
+        self.sm.save_memo_locally({"id": "memo-code", "title": "코드", "is_code_memo": True, "content": "#include <a>"})
+        self.sm.settings["ui_style"] = "ios"
+        ex = self.explorer()
+        view = ex.ios_view
+
+        def rows() -> dict:
+            items = [view.nav.item(i) for i in range(view.nav.count())]
+            return {i.data(Qt.ItemDataRole.UserRole): i for i in items}
+
+        found = [k for k in rows() if k and k.startswith("tag:")]
+        self.assertEqual([k for k in found if "가" in k], [f"tag:#가{i:02d}" for i in range(20)])     # 빠짐없이 모두
+        self.assertIn("tag:#서식태그", found)
+        self.assertNotIn("tag:#include", found)
+        ex.select_folder("개인")
+        view._on_nav(rows()["tag:#가03"])
+        shown = [view.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(view.list.count())]
+        self.assertEqual({m["id"] for m in shown if isinstance(m, dict)}, {"memo-many", "memo-two"})   # 다른 폴더의 메모까지
+        self.assertEqual([x.text() for x in view.nav.itemWidget(rows()["tag:#가03"]).findChildren(QLabel)][-1], "2")
+        self.assertEqual(view.nav.currentItem().data(Qt.ItemDataRole.UserRole), "tag:#가03")           # 고른 태그를 표시
+        view._on_nav(rows()["all"])
+        self.assertEqual((view.scope, view.heading.text()), ("all", "전체 메모"))
+
     def test_ios_preview_toggled_while_maximized_keeps_the_restored_size(self) -> None:
         self.sm.settings["ui_style"] = "ios"
         ex = self.explorer()

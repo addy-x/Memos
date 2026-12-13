@@ -9,7 +9,8 @@
   │ 폴더           │ 즐겨찾기            │ ○ 두부 · 대파                  │
   │  개인       41 │  주말 장보기   2/5  │                               │
   │ 태그           │  오후 2:14 우유 …   │                               │
-  │ #마트 #회의    │ 오늘 …              │                               │
+  │  마트        3 │ 오늘 …              │                               │
+  │  회의        8 │                     │                               │
   │ 휴지통       5 │                     │                               │
   └───────────────┴─────────────────────┴───────────────────────────────┘
 
@@ -18,11 +19,12 @@
 탐색기(MemoExplorerWindow)의 것을 그대로 부릅니다. 이 파일은 보여 주는 모양과 고르는 방법만 다룹니다.
 """
 import datetime
+from collections import Counter
 from typing import Any, Dict, List, Optional
 
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QColor, QIcon, QTextBlockFormat, QTextCursor
-from PyQt6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+from PyQt6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                              QListWidgetItem, QMenu, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
 from core import folders, reminders
@@ -153,6 +155,44 @@ def _esc(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+class _Chips(QWidget):
+    """미리보기 아래의 태그 칩들. 자리가 모자라면 다음 줄로 넘깁니다. (칩 모양은 화면 스타일시트의 QLabel#Chip)"""
+
+    CHIP_H, GAP = 22, 6
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.chips: List[QLabel] = []
+
+    def set_tags(self, tags: List[str]) -> None:
+        for chip in self.chips:
+            chip.hide()
+            chip.deleteLater()
+        self.chips = []
+        for tag in tags:
+            chip = QLabel("#" + tag, self)
+            chip.setObjectName("Chip")
+            chip.show()
+            self.chips.append(chip)
+        self.setVisible(bool(tags))
+        self._flow()
+
+    def _flow(self) -> None:
+        x = y = 0
+        for chip in self.chips:
+            chip.ensurePolished()
+            w = min(chip.sizeHint().width(), self.width())
+            if x and x + w > self.width():
+                x, y = 0, y + self.CHIP_H + self.GAP
+            chip.setGeometry(x, y, w, self.CHIP_H)
+            x += w + self.GAP
+        self.setFixedHeight(y + self.CHIP_H)
+
+    def resizeEvent(self, e: Any) -> None:
+        super().resizeEvent(e)
+        self._flow()
+
+
 class IosExplorerView(QFrame):
     """탐색기 안에 들어가는 iOS 3단 화면."""
 
@@ -168,6 +208,7 @@ class IosExplorerView(QFrame):
         self.setObjectName("IosExplorer")
         self.scope = "all"            # all / fav / reminder / tag
         self.tag = ""
+        self._tag_cache: Dict[str, List[str]] = {}       # 본문 → 태그. 본문이 그대로면 다시 찾지 않음
         self._preview_shown = True
         self.sort = "updated"         # updated / title / folder
         self.memo: Optional[Dict[str, Any]] = None
@@ -274,11 +315,6 @@ class IosExplorerView(QFrame):
         self.nav.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.nav.customContextMenuRequested.connect(self._nav_menu)
         lay.addWidget(self.nav, 1)
-        self.tag_box = QWidget()
-        self.tag_grid = QGridLayout(self.tag_box)
-        self.tag_grid.setContentsMargins(4, 0, 0, 0)
-        self.tag_grid.setSpacing(6)
-        lay.addWidget(self.tag_box)
         self.btn_trash = QPushButton("")
         self.btn_trash.setObjectName("NavRow")
         self.btn_trash.setIconSize(QSize(16, 16))
@@ -375,10 +411,7 @@ class IosExplorerView(QFrame):
         self.body.setReadOnly(True)
         self.body.setFrameShape(QFrame.Shape.NoFrame)
         lay.addWidget(self.body, 1)
-        self.tags = QWidget()                            # 태그 칩 줄 (둥근 칩, 칩마다 QLabel#Chip)
-        self.tags_l = QHBoxLayout(self.tags)
-        self.tags_l.setContentsMargins(0, 0, 0, 0)
-        self.tags_l.setSpacing(6)
+        self.tags = _Chips()
         lay.addWidget(self.tags)
         return col
 
@@ -431,6 +464,7 @@ class IosExplorerView(QFrame):
         ex = self.ex
         names = folders.all_folders(ex._saved_folders(), everything)
         counts = folders.counts(everything)
+        scrolled = self.nav.verticalScrollBar().value()
         self.nav.clear()
 
         ink = modern_style.app_colors(ex.ui_manager.sync_manager.settings)["ink"]
@@ -458,6 +492,7 @@ class IosExplorerView(QFrame):
                 row_l.addWidget(pic)
             name = QLabel(text)
             name.setStyleSheet(f"color: {ink}; font-size: 10pt;")
+            name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)     # 긴 이름이 개수를 밀어내지 않게
             row_l.addWidget(name, 1)
             if count != "":
                 num = QLabel(str(count))
@@ -478,29 +513,32 @@ class IosExplorerView(QFrame):
         add("미분류", counts.get(folders.UNFILED, sum(1 for m in everything if not folders.folder_of(m))),
             "folder:" + folders.UNFILED, icon="folder")
         add("새 폴더…", "", "new", icon="plus")
-        tags = sorted({t for m in everything if not sealed(m) for t in extract_hashtags(str(m.get('content', '')))})
-        while self.tag_grid.count():
-            w = self.tag_grid.takeAt(0).widget()
-            if w:
-                w.deleteLater()
+        tags = Counter(t for m in everything for t in set(self._tags_of(m)))
+        alive = {m.get('content') for m in everything if isinstance(m.get('content'), str)}
+        self._tag_cache = {text: found for text, found in self._tag_cache.items() if text in alive}
         if tags:
-            head = QLabel("태그")
-            head.setObjectName("NavHead")
-            self.tag_grid.addWidget(head, 0, 0, 1, 3)
-        for i, tag in enumerate(tags[:9]):
-            chip = QPushButton("#" + tag)
-            chip.setObjectName("TagOn" if self.scope == "tag" and self.tag == "#" + tag else "Tag")
-            chip.setCursor(Qt.CursorShape.PointingHandCursor)
-            chip.clicked.connect(lambda checked, t="#" + tag: self._set_tag(t))
-            self.tag_grid.addWidget(chip, 1 + i // 3, i % 3)
-        self.tag_box.setVisible(bool(tags))
+            add("태그", "", "", selectable=False)
+            for tag in sorted(tags):
+                add(tag, tags[tag], "tag:#" + tag, icon="tag")
+        self.nav.verticalScrollBar().setValue(scrolled)         # 다시 그려도 보던 자리 그대로
         trash = len(ex.ui_manager.sync_manager.load_trash_memos())
         self.btn_trash.setIcon(ios_icons.icon("restore" if ex.is_trash_mode else "trash", tint, 16))
         self.btn_trash.setText(f"  {'목록으로 돌아가기' if ex.is_trash_mode else '휴지통'}\t{trash if not ex.is_trash_mode else ''}")
 
+    def _tags_of(self, m: Dict[str, Any]) -> List[str]:
+        """메모의 태그. 암호 메모와 코드 메모('#include' 같은 것)에서는 찾지 않습니다."""
+        content = m.get('content', '')
+        if sealed(m) or m.get('is_code_memo') or not isinstance(content, str):
+            return []
+        if content not in self._tag_cache:
+            self._tag_cache[content] = extract_hashtags(clean_plain_text(content))
+        return self._tag_cache[content]
+
     def _nav_key(self) -> str:
-        if self.ex.is_trash_mode or self.scope == "tag":
+        if self.ex.is_trash_mode:
             return ""
+        if self.scope == "tag":
+            return "tag:" + self.tag
         if self.scope in ("fav", "reminder"):
             return self.scope
         cur = self.ex.current_folder
@@ -514,7 +552,7 @@ class IosExplorerView(QFrame):
         if self.scope == "reminder":
             return [m for m in memos if reminders.normalize(m.get('reminder'))]
         if self.scope == "tag":
-            return [m for m in memos if not sealed(m) and self.tag[1:] in extract_hashtags(str(m.get('content', '')))]
+            return [m for m in memos if self.tag[1:] in self._tags_of(m)]
         return memos
 
     def _sorted(self, memos: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -537,7 +575,7 @@ class IosExplorerView(QFrame):
             self.meta.setText("")
             self.title.setText("")
             self.body.clear()
-            self._set_tags([])
+            self.tags.set_tags([])
             return
         m = self.memo
         at = _parse(m.get('updated_at', ''))
@@ -562,8 +600,8 @@ class IosExplorerView(QFrame):
             text = "\n".join(kept).rstrip()
         self.body.setPlainText(text)
         self._space_lines()
-        tags = [] if sealed(m) else sorted(extract_hashtags(str(m.get('content', ''))))
-        self._set_tags(tags)
+        tags = sorted(set(self._tags_of(m)))
+        self.tags.set_tags(tags)
         # 탐색기의 미리보기 기능(복사 등)도 이 메모를 가리키게
         self.ex._previewed_id = m.get('id')
 
@@ -579,19 +617,6 @@ class IosExplorerView(QFrame):
     def _ink(self) -> tuple:
         settings = self.ex.ui_manager.sync_manager.settings
         return modern_style.app_palette(settings)[1], modern_style.app_colors(settings)["ink"]
-
-    def _set_tags(self, tags: List[str]) -> None:
-        while self.tags_l.count():
-            item = self.tags_l.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-        for t in tags:
-            chip = QLabel("#" + t)
-            chip.setObjectName("Chip")
-            chip.setFixedHeight(22)
-            self.tags_l.addWidget(chip)
-        self.tags_l.addStretch()
-        self.tags.setVisible(bool(tags))
 
     def _chip_bg(self) -> str:
         c = modern_style.app_colors(self.ex.ui_manager.sync_manager.settings)
@@ -610,6 +635,9 @@ class IosExplorerView(QFrame):
         if key in ("all", "fav", "reminder"):
             self.scope = key
             self.ex.select_folder(folders.ALL)
+        elif key.startswith("tag:"):                             # 태그는 폴더를 가리지 않고 모두 (옆의 개수와 같게)
+            self.scope, self.tag = "tag", key[len("tag:"):]
+            self.ex.select_folder(folders.ALL)
         elif key.startswith("folder:"):
             self.scope = "all"
             self.ex.select_folder(key[len("folder:"):])          # 고르면 탐색기가 목록을 다시 읽고 render 를 부름
@@ -627,13 +655,6 @@ class IosExplorerView(QFrame):
         menu.addAction("폴더 삭제…").triggered.connect(lambda: self.ex._on_folder_data("/delete"))
         ios_menu.dress(menu, self.ex.ui_manager.sync_manager.settings)
         menu.exec(self.nav.viewport().mapToGlobal(pos))
-
-    def _set_tag(self, tag: str) -> None:
-        if self.scope == "tag" and self.tag == tag:
-            self.scope, self.tag = "all", ""
-        else:
-            self.scope, self.tag = "tag", tag
-        self.ex.refresh()
 
     def _set_sort(self, key: str) -> None:
         self.sort = key
@@ -797,10 +818,6 @@ class IosExplorerView(QFrame):
             QPushButton#NavRow {{ background: transparent; border: none; text-align: left; padding: 8px; border-radius: 9px;
                 color: {ink}; font-family: {font}; font-size: 10pt; }}
             QPushButton#NavRow:hover {{ background: {hover}; }}
-            QPushButton#Tag, QPushButton#TagOn {{ border: none; border-radius: 10px; padding: 3px 8px; font-weight: 700;
-                font-size: 8.5pt; font-family: {font}; color: {ink};
-                background: {modern_style.rgba(ink, 0.07) if mono else modern_style.rgba(NOTES_YELLOW, 0.30)}; }}
-            QPushButton#TagOn {{ background: {c['strong'] if mono else NOTES_YELLOW}; color: {c['on_strong'] if mono else '#1C1C1E'}; }}
             QTextEdit#IosBody {{ background: transparent; border: none; color: {ink}; font-family: {font}; font-size: 12pt; }}
             {modern_style.scrollbars(dark)}
         """)
