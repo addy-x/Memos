@@ -3,6 +3,7 @@
 실행: python -m unittest discover -s tests   (공용 준비는 support.py)
 """
 import ctypes
+import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -11,7 +12,7 @@ from PyQt6.QtCore import QPoint, QRect, Qt
 from PyQt6.QtGui import QKeyEvent, QTextCursor, QTextListFormat
 from PyQt6.QtCore import QEvent
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QDialog, QFileDialog, QPushButton
+from PyQt6.QtWidgets import QDialog, QFileDialog, QLabel, QPushButton
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
@@ -1202,7 +1203,6 @@ class DesignStyleTest(UiTestCase):
 
     def test_ios_sidebar_lists_every_tag_and_picks_one_across_folders(self) -> None:
         from PyQt6.QtGui import QTextDocument
-        from PyQt6.QtWidgets import QLabel
         doc = QTextDocument()
         doc.setHtml("<p><b>#서식태그</b> 글</p>")                                    # 서식이 든 메모의 태그도 찾음
         self.sm.save_memo_locally({"id": "memo-many", "title": "많은 태그", "folder": "개인", "content": " ".join(f"#가{i:02d}" for i in range(20))})
@@ -1268,6 +1268,16 @@ class DesignStyleTest(UiTestCase):
         press("fold:태그")
         self.assertEqual(keys(), full)
 
+    def test_ios_sidebar_rows_fit_when_first_opened(self) -> None:
+        self.sm.settings.update(ui_style="ios", folders=["업무/회의록"])
+        ex = self.explorer()
+        ex.show()
+        for _ in range(3):
+            _app.processEvents()
+        nav = ex.ios_view.nav
+        widths = {nav.itemWidget(nav.item(i)).width() for i in range(nav.count())}
+        self.assertEqual(widths, {nav.viewport().width()})              # 개수와 ⌄ 가 오른쪽 밖으로 잘리지 않음
+
     def test_ios_sidebar_subfolders_fold_with_the_arrow(self) -> None:
         self.sm.settings.update(ui_style="ios", folders=["업무/회의록/주간", "업무/자료", "개인"])
         ex = self.explorer()
@@ -1288,12 +1298,20 @@ class DesignStyleTest(UiTestCase):
                              QPoint(spot.right() - 12 if arrow else spot.left() + 60, spot.center().y()))
             _app.processEvents()
 
+        def small(path: str) -> str:
+            """이름 옆에 지수처럼 적힌 하위 폴더 수."""
+            item = next(view.nav.item(i) for i in range(view.nav.count())
+                        if view.nav.item(i).data(Qt.ItemDataRole.UserRole) == "folder:" + path)
+            found = [re.search(r"super.*?>&#8201;(\d+)<", x.text()) for x in view.nav.itemWidget(item).findChildren(QLabel)]
+            return next((f.group(1) for f in found if f), "")
+
         full = ["업무", "업무/회의록", "업무/회의록/주간", "업무/자료", "개인"]
+        self.assertEqual([small(p) for p in full], ["2", "1", "", "", ""])                                   # 바로 아래 하위 폴더 수
         self.assertEqual(shown(), full)
         click("업무/회의록", arrow=True)
         self.assertEqual((shown(), ex.current_folder), (["업무", "업무/회의록", "업무/자료", "개인"], ""))      # 고르지 않고 접기만
         click("업무", arrow=True)
-        self.assertEqual(shown(), ["업무", "개인"])
+        self.assertEqual((shown(), small("업무")), (["업무", "개인"], "2"))                                # 접어도 개수는 그대로
         click("업무", arrow=True)
         self.assertEqual(shown(), ["업무", "업무/회의록", "업무/자료", "개인"])                                # 안쪽 폴더는 접어 둔 채
         click("개인", arrow=True)
@@ -1375,7 +1393,6 @@ class DesignStyleTest(UiTestCase):
             self.assertEqual(w.text_edit.palette().color(QPalette.ColorRole.Highlight).name().upper(), accent)
 
     def test_ios_explorer_recolors_at_once_when_the_theme_is_picked_in_settings(self) -> None:
-        from PyQt6.QtWidgets import QLabel
         from ui import modern_style
         from ui.themes import DARK_THEMES
         self.sm.settings.update(ui_style="ios", app_theme="dark", dark_theme_mode="dark", light_theme_mode="white")

@@ -18,6 +18,7 @@
 탐색기(MemoExplorerWindow)의 것을 그대로 부릅니다. 이 파일은 보여 주는 모양과 고르는 방법만 다룹니다.
 """
 import datetime
+import html
 from collections import Counter
 from typing import Any, Callable, Dict, List, Optional
 
@@ -342,6 +343,7 @@ class IosExplorerView(QFrame):
         lay.addWidget(self.nav_search)
         self.nav = _Nav(self._toggle_folder)
         self.nav.setObjectName("IosNav")
+        self.nav.setResizeMode(QListWidget.ResizeMode.Adjust)        # 창이 뜨기 전 너비로 남아 개수와 ⌄ 가 잘리지 않게
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.nav.itemClicked.connect(self._on_nav)
         self.nav.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -506,11 +508,12 @@ class IosExplorerView(QFrame):
         tint = ink if modern_style.app_colors(settings)["neo"] else modern_style.app_colors(settings)['accent_icon']
 
         muted = modern_style.ios_muted(ink, modern_style.app_palette(settings)[1])
-        parents = {path.rsplit(folders.SEP, 1)[0] for path in names if folders.SEP in path}      # 하위 폴더가 있는 폴더
+        parents = Counter(path.rsplit(folders.SEP, 1)[0] for path in names if folders.SEP in path)      # 폴더마다 바로 아래 하위 폴더 수
         nested = bool(parents)
 
-        def add(text: str, count: Any, key: str, indent: int = 0, icon: str = "", fold: Optional[bool] = None) -> None:
-            """한 줄. fold: 하위 폴더가 접혀 있으면 True, 펼쳐져 있으면 False, 없으면 None."""
+        def add(text: str, count: Any, key: str, indent: int = 0, icon: str = "", fold: Optional[bool] = None,
+                inside: int = 0) -> None:
+            """한 줄. fold: 하위 폴더가 접혀 있으면 True, 펼쳐져 있으면 False, 없으면 None. inside: 이름 옆에 지수처럼 적을 하위 폴더 수."""
             item = QListWidgetItem()
             item.setData(MEMO_ROLE, key)
             item.setData(FOLD_ROLE, fold is not None)
@@ -524,6 +527,11 @@ class IosExplorerView(QFrame):
                 pic.setFixedWidth(22)
                 row_l.addWidget(pic)
             name = QLabel(text)
+            name.setTextFormat(Qt.TextFormat.PlainText)
+            if inside:
+                name.setTextFormat(Qt.TextFormat.RichText)
+                name.setText(f'{html.escape(text)}<span style="vertical-align: super; color: {muted};">&#8201;{inside}</span>')
+                item.setToolTip(f"하위 폴더 {inside}개")
             name.setStyleSheet(f"color: {ink}; font-size: 10pt;")
             name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)     # 긴 이름이 개수를 밀어내지 않게
             row_l.addWidget(name, 1)
@@ -596,7 +604,7 @@ class IosExplorerView(QFrame):
                 if any(path != up and folders.contains(up, path) for up in closed):
                     continue
                 add(folders.leaf(path), counts.get(path, 0), "folder:" + path, indent=folders.depth(path), icon="folder",
-                    fold=path in closed if path in parents else None)
+                    fold=path in closed if path in parents else None, inside=parents[path])
             add("미분류", counts.get(folders.UNFILED, sum(1 for m in everything if not folders.folder_of(m))),
                 "folder:" + folders.UNFILED, icon="folder")
             add("새 폴더…", "", "new", icon="plus")
