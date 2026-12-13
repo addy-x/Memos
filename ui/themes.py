@@ -18,6 +18,46 @@ def _ink_accent(pal: dict) -> dict:
     return {**pal, "accent": pal["text"], "highlight_text": pal["card"]}
 
 
+def _luminance(color: str) -> float:
+    parts = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = (p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a: str, b: str) -> float:
+    """두 색('#RRGGBB')의 WCAG 대비 (1 ~ 21)."""
+    x, y = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+# iOS 컬러 디자인에서 기본 테마(Apple Pure White · Charcoal Gray)가 쓰는 포인트 색: iOS 메모 앱의 노랑
+IOS_YELLOW = "#FFCC00"
+IOS_ICON_YELLOW = "#A87B00"     # 라이트 모드 노란 선 아이콘 (흰 바탕 3.82:1)
+IOS_ICON_YELLOW_DARK = "#FFD60A"
+
+
+def _deepen(color: str, on: str, least: float = 4.5) -> str:
+    """on 글자가 least 이상의 대비로 읽힐 때까지 color 를 조금씩 어둡게 합니다."""
+    while contrast(on, color) < least and color != "#000000":
+        color = "#" + "".join(f"{int(int(color[i:i + 2], 16) * 0.94):02X}" for i in (1, 3, 5))
+    return color
+
+
+def _ios_points(pal: dict, is_dark: bool) -> dict:
+    """iOS 컬러 디자인의 포인트 색을 더한 팔레트. 기본 테마는 노랑, 다른 테마는 그 테마의 강조색입니다.
+
+    point: 고른 줄·태그·체크의 바탕, point_icon: 선 아이콘, point_mark: point 위의 체크 표시,
+    select: 빠른 검색에서 고른 줄, highlight_text: 강조색 위의 글자 (밝은 강조색에서는 어두운 글자)
+    """
+    on_accent = "#FFFFFF" if contrast("#FFFFFF", pal["accent"]) >= 3 else "#1C1C1E"
+    if pal in (LIGHT_THEMES["white"], DARK_THEMES["dark"]):
+        return {**pal, "highlight_text": on_accent, "point": IOS_YELLOW, "point_mark": "#1C1C1E", "select": "#005FCC",
+                "point_icon": IOS_ICON_YELLOW_DARK if is_dark else IOS_ICON_YELLOW}
+    return {**pal, "highlight_text": on_accent, "point": pal["accent"], "point_mark": on_accent,
+            "select": _deepen(pal["accent"], on_accent) if on_accent == "#FFFFFF" else pal["accent"],
+            "point_icon": pal["accent"]}
+
+
 def app_palette(settings: dict) -> tuple:
     """환경설정에서 고른 앱 색 테마와 다크 여부를 돌려줍니다. → (팔레트, is_dark)"""
     if settings.get("app_theme", "white") == "dark":
@@ -26,6 +66,8 @@ def app_palette(settings: dict) -> tuple:
         pal, is_dark = LIGHT_THEMES.get(settings.get("light_theme_mode", "white"), LIGHT_THEMES["white"]), False
     if settings.get("ui_style") == "ios_mono":
         pal = _ink_accent(pal)
+    elif settings.get("ui_style") == "ios":
+        pal = _ios_points(pal, is_dark)
     return pal, is_dark
 
 

@@ -115,7 +115,7 @@ class _IosActionRow(QWidget):
     def set_selected(self, on: bool) -> None:
         pal = self.pal
         text = pal['highlight_text'] if on and not self.mono else (pal['bg'] if on else pal['text'])
-        ink = text if (on or self.mono) else (modern_style.IOS_ICON_YELLOW_DARK if QColor(pal['bg']).lightness() < 128 else modern_style.IOS_ICON_YELLOW)
+        ink = text if (on or self.mono) else pal.get('point_icon', pal['accent'])
         self.tile.setPixmap(ios_icons.pixmap("new", ink, 18))
         self.tile.setStyleSheet(f"background: {modern_style.rgba(text, 0.10)}; border-radius: 8px;")
         q = html.escape(self.query.strip())

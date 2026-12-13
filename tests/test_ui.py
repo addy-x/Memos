@@ -1303,6 +1303,35 @@ class DesignStyleTest(UiTestCase):
             self.assertLess(spots[-1].right(), view.list_col.width())
             self.assertLess(max(s.bottom() for s in spots), view.search.geometry().top())
 
+    def test_ios_colors_follow_the_color_theme(self) -> None:
+        from ui.themes import DARK_THEMES, LIGHT_THEMES, app_palette, contrast
+        for mode, key, themes, plain in (("white", "light_theme_mode", LIGHT_THEMES, "white"), ("dark", "dark_theme_mode", DARK_THEMES, "dark")):
+            for name, theme in themes.items():
+                pal, _ = app_palette({"ui_style": "ios", "app_theme": mode, key: name})
+                self.assertEqual(pal["point"], "#FFCC00" if name == plain else theme["accent"], name)     # 기본 테마만 노랑
+                for ground in (pal["bg"], pal["card"]):
+                    self.assertGreaterEqual(contrast(pal["point_icon"], ground), 3.0, name)
+                self.assertGreaterEqual(contrast(pal["highlight_text"], pal["accent"]), 3.0, name)
+                self.assertGreaterEqual(contrast(pal["highlight_text"], pal["select"]), 4.5, name)
+
+    def test_ios_explorer_recolors_at_once_when_the_theme_is_picked_in_settings(self) -> None:
+        from PyQt6.QtWidgets import QLabel
+        from ui import modern_style
+        from ui.themes import DARK_THEMES
+        self.sm.settings.update(ui_style="ios", app_theme="dark", dark_theme_mode="dark", light_theme_mode="white")
+        ex = self.explorer()
+        ex.show()
+        self.ui.toggle_settings()
+        view, box = ex.ios_view, ex.settings_panel.dark_theme_box
+        for name in ("nord", "tokyo", "dark"):
+            box.setCurrentIndex(box.findData(name))
+            theme = DARK_THEMES[name]
+            self.assertIn(f"background: {theme['card']}", view.styleSheet())
+            row = view.nav.itemWidget(view.nav.item(0))
+            self.assertIn(f"color: {theme['text']};", row.findChildren(QLabel)[1].styleSheet())            # 이미 그린 줄의 글자색도
+            fill = modern_style.check_colors(modern_style.app_colors(self.sm.settings))["fill"]
+            self.assertEqual(fill, "#FFCC00" if name == "dark" else theme["accent"])
+
     def test_ios_preview_opens_below_the_list_without_moving_anything(self) -> None:
         self.sm.settings.update(ui_style="ios", ios_preview_open=False)
         ex = self.explorer()

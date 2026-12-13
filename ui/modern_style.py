@@ -165,10 +165,7 @@ def tint(is_dark: bool, alpha: float) -> str:
 _rgba, _tint = rgba, tint
 
 
-# iOS 디자인의 보조 글자·선택 색. 대비는 실제 색으로 계산한 값입니다 (WCAG AA: 작은 글자 4.5:1, 아이콘 3:1).
-IOS_SELECT = "#005FCC"          # 고른 줄 바탕 (흰 글자 5.98:1)
-IOS_ICON_YELLOW = "#A87B00"     # 라이트 모드 노란 선 아이콘 (흰 바탕 3.82:1)
-IOS_ICON_YELLOW_DARK = "#FFD60A"
+# iOS 디자인의 보조 글자색. (포인트 색은 ui/themes.py) 대비는 실제 색으로 계산한 값입니다 (WCAG AA: 작은 글자 4.5:1, 아이콘 3:1).
 
 
 def ios_muted(text: str, dark: bool, faint: bool = False) -> str:
@@ -300,7 +297,7 @@ def popup_qss(settings: Dict[str, Any]) -> str:
     # iOS: 고른 결과는 강조색(흑백은 글자색)을 꽉 채운 둥근 줄, 검색 칸은 테두리 없이 크게 (Spotlight 처럼)
     ios_items = (f"QWidget#ReminderPopup QPushButton {{ border-radius: 12px; padding: 7px 10px; }} "
                  f"QListWidget::item {{ border-left: none; border-radius: 10px; padding: 0; }} "
-                 f"QListWidget::item:selected {{ border-left: none; background: {on_bg if is_ink(settings) else IOS_SELECT}; }} "
+                 f"QListWidget::item:selected {{ border-left: none; background: {pal.get('select', on_bg)}; }} "
                  f"QWidget#QuickSearch QLineEdit {{ border: none; border-bottom: 1px solid {pal['border']}; border-radius: 0; "
                  f"background: transparent; font-size: 14pt; padding: 8px 4px 12px 4px; }} "
                  f"QWidget#QuickSearch {{ background: transparent; border: none; }}"
@@ -588,10 +585,12 @@ def app_colors(settings: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "ink": pal['text'], "accent": pal['accent'], "bg": pal['bg'], "dark": dark, "neo": neo,
         "strong": pal['text'] if neo else pal['accent'],
-        "on_strong": pal['bg'] if neo else "white",
+        "on_strong": pal['bg'] if neo else pal['highlight_text'] if is_ios(settings) else "white",
         "field": pal['input'] if dark else pal['bg'],
         "edge": pal['text'] if neo else pal['border'],
         "ios": is_ios(settings),
+        "point": pal.get('point', pal['accent']), "point_icon": pal.get('point_icon', pal['accent']),     # iOS 컬러의 포인트 색
+        "check": (pal.get('point', IOS_CHECK), pal.get('point_mark', "#1C1C1E")),      # iOS 컬러의 체크 (채움색, 표시색)
     }
 
 
@@ -602,7 +601,8 @@ def check_colors(colors: Dict[str, Any]) -> Dict[str, Any]:
     """체크 상자에 쓸 색. (CheckMarks 가 받는 형식: 테두리·글자색, 채움색, 체크 표시색, 바탕이 어두운지)"""
     tick = "#1C1C1E" if colors["neo"] and colors["dark"] else "#FFFFFF"
     if colors.get("ios") and not colors["neo"]:
-        return {"ink": colors["ink"], "fill": IOS_CHECK, "tick": "#1C1C1E", "dark": colors["dark"], "round": True}   # iOS 메모의 노란 체크
+        fill, mark = colors.get("check", (IOS_CHECK, "#1C1C1E"))       # 메모 창은 iOS 메모의 노란 체크, 탐색기는 앱 색 테마의 포인트 색
+        return {"ink": colors["ink"], "fill": fill, "tick": mark, "dark": colors["dark"], "round": True}
     return {"ink": colors["ink"], "fill": colors["strong"], "tick": tick, "dark": colors["dark"],
             "round": bool(colors.get("ios"))}
 

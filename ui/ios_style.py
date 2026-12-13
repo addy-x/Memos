@@ -116,7 +116,7 @@ def apply_settings(win: Any) -> None:
     pal, dark = modern_style.app_palette(settings)
     c = modern_style.app_colors(settings)
     ink, muted = c["ink"], modern_style.ios_muted(c["ink"], dark)
-    ground = pal['bg'] if dark else "#F2F2F7"
+    ground = pal['bg']
     if c["neo"] and not dark:
         ground = "#F2F2F2"
     line = rgba(ink, 0.10)

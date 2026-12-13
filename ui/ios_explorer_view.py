@@ -32,7 +32,6 @@ from ui.check_marks import CheckEdit
 from ui import ios_icons, ios_menu
 from utils.text_utils import clean_plain_text, extract_hashtags
 
-NOTES_YELLOW = "#FFCC00"          # iOS 메모의 노랑 (컬러판의 고른 줄·체크 표시)
 WEEKDAYS = "월화수목금토일"
 MEMO_ROLE = Qt.ItemDataRole.UserRole
 KIND_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -469,7 +468,7 @@ class IosExplorerView(QFrame):
         ink = modern_style.app_colors(ex.ui_manager.sync_manager.settings)["ink"]
 
         settings = ex.ui_manager.sync_manager.settings
-        tint = ink if modern_style.app_colors(settings)["neo"] else (modern_style.IOS_ICON_YELLOW_DARK if modern_style.app_palette(settings)[1] else modern_style.IOS_ICON_YELLOW)
+        tint = ink if modern_style.app_colors(settings)["neo"] else modern_style.app_colors(settings)['point_icon']
 
         def add(text: str, count: Any, key: str, indent: int = 0, icon: str = "") -> None:
             item = QListWidgetItem()
@@ -678,10 +677,6 @@ class IosExplorerView(QFrame):
         settings = self.ex.ui_manager.sync_manager.settings
         return modern_style.app_palette(settings)[1], modern_style.app_colors(settings)["ink"]
 
-    def _chip_bg(self) -> str:
-        c = modern_style.app_colors(self.ex.ui_manager.sync_manager.settings)
-        return modern_style.rgba(c["ink"], 0.08) if c["neo"] else modern_style.rgba(NOTES_YELLOW, 0.35)
-
     # ── 고르기 ───────────────────────────────────────────────────────────────
     def _on_nav(self, item: QListWidgetItem) -> None:
         key = item.data(MEMO_ROLE) or ""
@@ -800,7 +795,7 @@ class IosExplorerView(QFrame):
         soft = QColor(ink)
         soft.setAlphaF(0.7)
         soft_name = soft.name(QColor.NameFormat.HexArgb)
-        tint = ink if mono else (modern_style.IOS_ICON_YELLOW_DARK if dark else modern_style.IOS_ICON_YELLOW)
+        tint = ink if mono else modern_style.app_colors(settings)['point_icon']
         pinned = bool(getattr(self.ex, 'is_pinned', False))
         fav = self.btn_fav.property("fav") is True
         pairs = ((self.btn_pin, "pin_on" if pinned else "pin", ink if pinned else soft_name),
@@ -828,14 +823,14 @@ class IosExplorerView(QFrame):
         self._apply_icons(dark, ink)
         muted = modern_style.ios_muted(ink, dark)
         side_bg = pal['bg']                              # 사이드바는 창 바탕색, 목록·미리보기는 카드색
-        pick = modern_style.rgba(ink, 0.10) if mono else modern_style.rgba(NOTES_YELLOW, 0.28 if not dark else 0.22)
+        pick = modern_style.rgba(ink, 0.10) if mono else modern_style.rgba(c['point'], 0.28 if not dark else 0.22)
         hover = modern_style.rgba(ink, 0.05)
         line = modern_style.rgba(ink, 0.10)
         font = modern_style.UI_FONT
         card = pal['card']
         # 미리보기를 숨기면 목록이 창의 아래쪽 끝이 됨
         list_edge = f"border-bottom: 1px solid {line};" if self.ex.ios_preview_open() else "border-bottom-right-radius: 14px;"
-        chip = modern_style.rgba(ink, 0.10) if mono else modern_style.rgba(NOTES_YELLOW, 0.40)
+        chip = modern_style.rgba(ink, 0.10) if mono else modern_style.rgba(c['point'], 0.40)
         self.setStyleSheet(f"""
             QFrame#IosExplorer {{ background: transparent; }}
             QFrame#IosExplorer QLabel {{ color: {ink}; font-family: {font}; background: transparent; }}

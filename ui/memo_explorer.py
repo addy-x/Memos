@@ -309,6 +309,8 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         modern_style.apply_explorer(self)
         if self.ios_view is not None:
             self.ios_view.apply_style()
+            if self.is_three_columns():
+                self.ios_view.render()                   # 줄마다 정해 둔 글자·아이콘 색도 새 테마로
 
 
     def wheelEvent(self, event: Any) -> None:

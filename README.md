@@ -306,7 +306,7 @@ pyinstaller Memos.spec
   - 메뉴: 모두 같은 선 아이콘을 쓰고, 배경색은 색 동그라미로 보여 줍니다.
   - 알림 팝업·예약된 알림 목록도 둥근 카드와 알약 단추, 그린 종 아이콘을 씁니다.
   - iOS 디자인을 고르면 어울리는 색 테마(iOS: Pure White / Charcoal, iOS 흑백: Mono)와, 설치되어 있으면 Pretendard 글꼴이 함께 골라집니다.
-- **색 테마:** 라이트 4종(Pure White, Warm Ivory, Cool Silver, Mono Paper), 다크 5종(Charcoal, Nord, Tokyo Night, Dracula, Mono Graphite).
+- **색 테마:** 라이트 4종(Pure White, Warm Ivory, Cool Silver, Mono Paper), 다크 5종(Charcoal, Nord, Tokyo Night, Dracula, Mono Graphite). 라이트 테마는 라이트 모드일 때, 다크 테마는 다크 모드일 때 보입니다. iOS 디자인에서는 탐색기의 고른 줄·아이콘·태그·체크 색도 테마의 강조색을 따릅니다(Pure White와 Charcoal은 iOS 메모의 노랑).
 - Modern·Neo 는 모서리를 각지게, iOS 디자인은 둥글게 그립니다.
 
 ---

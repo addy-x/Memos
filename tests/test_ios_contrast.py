@@ -5,6 +5,7 @@ from PyQt6.QtGui import QColor
 
 import support  # noqa: F401  (offscreen 설정과 프로젝트 경로)
 from ui import modern_style
+from ui.themes import app_palette
 
 
 def _lum(color: QColor) -> float:
@@ -37,11 +38,11 @@ class IosContrastTest(unittest.TestCase):
                 self.assertGreaterEqual(_ratio(color, QColor(card)), 4.5, (text, faint))
 
     def test_white_on_selected_row(self) -> None:
-        self.assertGreaterEqual(_ratio(QColor("#FFFFFF"), QColor(modern_style.IOS_SELECT)), 4.5)
+        self.assertGreaterEqual(_ratio(QColor("#FFFFFF"), QColor(app_palette({"ui_style": "ios"})[0]["select"])), 4.5)
 
     def test_yellow_icon_meets_3_to_1(self) -> None:
         for bg in ("#FFFFFF", "#F2F2F7"):
-            self.assertGreaterEqual(_ratio(QColor(modern_style.IOS_ICON_YELLOW), QColor(bg)), 3.0, bg)
+            self.assertGreaterEqual(_ratio(QColor(app_palette({"ui_style": "ios"})[0]["point_icon"]), QColor(bg)), 3.0, bg)
 
     def test_dark_memo_tone_keeps_hue_and_is_dark(self) -> None:
         dark = QColor(modern_style.ios_dark_memo_color("#FEF9C3"))
