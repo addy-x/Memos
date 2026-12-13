@@ -6,6 +6,7 @@
 from ui.memo_editor import MemoTextEdit
 from ui.wheel_guard import guard_wheel
 from ui.overlay import LockOverlay
+from ui.rolled_edge import RolledEdge
 from typing import Any
 from PyQt6.QtWidgets import QFrame, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLineEdit, QLabel, QComboBox, QSizeGrip, QFontComboBox, QCompleter
 from PyQt6.QtCore import QPoint, Qt
@@ -69,6 +70,7 @@ class MemoLayoutMixin:
         self.update_toolbar_button_states()
         bg_l.addWidget(self.content_container)
         self.grip = QSizeGrip(self)
+        self.rolled_edge = RolledEdge(self)
 
     def _build_title_row(self, bg_l: Any) -> None:
         """제목 줄: 제목 칸과 자물쇠, 코드 언어, 체크리스트 진행, 고정·접기·닫기 버튼."""
@@ -82,7 +84,7 @@ class MemoLayoutMixin:
         self.lbl_meta.hide()
         ctrl.addWidget(self.lbl_meta)
         # iOS 디자인의 접은 메모(캡슐)에서만: 메모 색을 진하게 한 점
-        self.lbl_dot = QLabel("●")
+        self.lbl_dot = QLabel("")                        # iOS 접은 메모: 메모 색의 얇은 세로 띠
         self.lbl_dot.hide()
         ctrl.addWidget(self.lbl_dot)
 

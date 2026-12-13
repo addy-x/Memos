@@ -57,22 +57,19 @@ class MemoApplyMixin:
 
     def apply_style_chrome(self) -> None:
         """디자인에 따라 제목 줄 버튼과 서식 줄 모양을 바꿉니다.
-        iOS: 닫기·최대화 버튼 대신 ⋯ 버튼(메뉴 안에 닫기·최대화), 서식 줄은 여백을 둔 캡슐."""
+        iOS: 최대화는 ⋯ 메뉴 안으로, 닫기는 맨 오른쪽에. 서식 줄은 여백을 둔 캡슐. 접으면 모서리가 거의 각진 얇은 막대."""
         ios = self.is_ios_look()
         rolled = self._is_rolled_up
         capsule = ios and rolled
-        self.btn_close.setVisible(not ios)
+        self.btn_close.setVisible(not capsule)
         self.btn_max.setVisible(not ios and not rolled)
-        # 접은 메모(캡슐)는 제목·진행·자물쇠·알림과 펼치기 버튼만. 메뉴는 제목을 오른쪽 클릭해 엽니다.
+        # 접은 메모는 제목·진행·자물쇠·알림과 펼치기 버튼만. 메뉴는 제목을 오른쪽 클릭해 엽니다.
         self.btn_more.setVisible(ios and not rolled)
         self.btn_pin.setVisible(not capsule)
         self.lbl_alarm.setVisible(capsule and bool(reminders.normalize(self.memo_data.get('reminder'))))
         self.lbl_alarm.setToolTip("알림: " + reminders.describe(self.memo_data.get('reminder')))
         if ios:
-            radius = max(8, self.height() // 2) if capsule else 16
-            if capsule:                                   # 캡슐의 둥근 끝에 제목이 붙지 않게 왼쪽을 더 띄움
-                m = self.bg_layout.contentsMargins()
-                self.bg_layout.setContentsMargins(18, m.top(), 8, m.bottom())
+            radius = self.ROLLED_RADIUS if capsule else 16       # 여러 개를 쌓아도 한 묶음의 목록처럼 보이게
             self.bg.setStyleSheet(re.sub(r"border-radius: \d+px", f"border-radius: {radius}px", self.bg.styleSheet()))
         self.fmt_bar.setContentsMargins(*((7, 5, 7, 5) if ios else (0, 4, 0, 0)))
         if not ios:
@@ -86,6 +83,10 @@ class MemoApplyMixin:
             self.refresh_progress()                      # 진행 표시도 디자인·접힘에 맞게
         if not rolled:                                   # 접은 메모의 제목 크기는 접기 쪽에서 정합니다.
             self.title_edit.setStyleSheet(self._title_color_stylesheet(12.0))
+
+    NARROW_WIDTH = 400                    # 이보다 좁은 iOS 메모는 시각을 빼고 날짜만
+    ROLLED_RADIUS = 4                     # iOS 접은 메모의 모서리
+    ROLLED_STRIPE = 3                     # iOS 접은 메모 왼쪽의 메모 색 띠 너비
 
     # iOS 서식 캡슐에 남기는 버튼 (나머지는 숨기고 단축키·⋯ 메뉴로)
     IOS_HIDDEN_FORMAT = ("btn_num", "btn_outdent", "btn_bold", "btn_italic", "btn_underline", "btn_strike", "btn_reminder")
@@ -109,6 +110,10 @@ class MemoApplyMixin:
             self.lbl_meta.setStyleSheet(f"color: {modern_style.ios_muted(pal['text'], self.is_dark_bg())}; font-size: 8.5pt; "
                                         f"font-family: {modern_style.UI_FONT};")
 
+    def is_narrow(self) -> bool:
+        """제목 줄에 버튼과 '폴더 · 시각'이 다 들어가지 않는 너비인지."""
+        return self.width() < self.NARROW_WIDTH
+
     def _meta_text(self) -> str:
         """'개인 · 오늘 오후 2:14 · 🔔 토 10:00'"""
         import datetime
@@ -117,7 +122,8 @@ class MemoApplyMixin:
             at = datetime.datetime.fromisoformat(self.memo_data.get('updated_at', ''))
             days = (datetime.date.today() - at.date()).days
             day = "오늘" if days <= 0 else "어제" if days == 1 else f"{at.month}월 {at.day}일"
-            parts.append(f"{day} {'오전' if at.hour < 12 else '오후'} {(at.hour % 12) or 12}:{at.minute:02d}")
+            clock = f" {'오전' if at.hour < 12 else '오후'} {(at.hour % 12) or 12}:{at.minute:02d}"
+            parts.append(day + ("" if self.is_narrow() else clock))     # 좁으면 글자 중간이 잘리는 대신 시각을 뺌
         except (TypeError, ValueError):
             pass
         esc = lambda t: t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -192,20 +198,24 @@ class MemoApplyMixin:
             self.fmt_widget.setGraphicsEffect(None)
 
     def _capsule_marks(self, capsule: bool) -> None:
-        """iOS 접은 메모: 왼쪽에 메모 색 점, 펼치기 버튼은 ⌄."""
+        """iOS 접은 메모: 왼쪽에 메모 색의 얇은 세로 띠, 크기 조절은 손잡이 대신 오른쪽 가장자리."""
         self.lbl_dot.setVisible(capsule)
+        self.grip.setVisible(not capsule)                # 낮은 막대에서는 손잡이가 펼치기 버튼을 덮음
+        self.rolled_edge.setVisible(capsule)
         if capsule:
             c = QColor(self.stored_bg_color())
             h, s, v, _ = c.getHsvF()
             dot = QColor.fromHsvF(max(h, 0.0), 0.75 if s > 0.05 else 0.0, 0.85 if s > 0.05 else 0.55)
-            self.lbl_dot.setStyleSheet(f"color: {dot.name()}; font-size: 10pt; background: transparent;")
+            self.lbl_dot.setFixedSize(self.ROLLED_STRIPE, max(14, self.height() - 18))
+            self.lbl_dot.setStyleSheet(f"background: {dot.name()}; border-radius: 1px;")
+            self.rolled_edge.place()
         elif not self.is_ios_look():
             self._apply_icons(self.memo_data.get('is_pinned', False), self.memo_data.get('is_code_memo', False),
                               self.is_dark_bg(), self._is_rolled_up)
 
     def _ios_icons(self) -> None:
         """iOS 디자인: 시안의 가는 선 아이콘(고정·접기/펴기·⋯, 서식 캡슐의 버튼들)."""
-        from ui import ios_icons
+        from ui import ios_icons, ios_style
         from PyQt6.QtCore import QSize
         ink = QColor("#FFFFFF" if self.is_dark_bg() else "#1C1C1E")
         soft = QColor(ink)
@@ -215,7 +225,7 @@ class MemoApplyMixin:
         rolled = self._is_rolled_up
         pairs = [(self.btn_pin, "pin_on" if pinned else "pin", ink_name if pinned else soft_name, 15),
                  (self.btn_min, "down" if rolled else "up", soft_name, 15),
-                 (self.btn_more, "more", soft_name, 15),
+                 (self.btn_more, "more", soft_name, 15), (self.btn_close, "close", soft_name, 14),
                  (self.btn_bullet, "bullet", ink_name, 18), (self.btn_check, "checklist", ink_name, 18),
                  (self.btn_indent, "indent", ink_name, 18), (self.btn_fmt_bell, "bell", ink_name, 18),
                  (self.btn_fmt_lock, "lock", ink_name, 18), (self.btn_fmt_more, "more", ink_name, 18)]
@@ -223,6 +233,7 @@ class MemoApplyMixin:
             btn.setText("")
             btn.setIcon(ios_icons.icon(name, color, size))
             btn.setIconSize(QSize(size, size))
+        ios_style.fold_button(self, rolled)
         self.btn_toggle_sub_fmt.setText("Aa")
         self.lbl_alarm.setText("")
         self.lbl_alarm.setPixmap(ios_icons.pixmap("bell", soft_name, 14))

@@ -15,8 +15,14 @@ from ui.modern_style import memo_colors, rgba
 def _circle_button(ink: str, fill: str) -> str:
     """제목 줄의 회색 원 버튼."""
     return (f"QPushButton {{ background: {fill}; border: none; border-radius: 13px; color: {ink}; "
-            f"font-size: 13pt; font-weight: 700; padding: 0 0 3px 0; }} "
+            f"font-size: 13pt; font-weight: 700; padding: 0; }} "
             f"QPushButton:hover {{ background: {rgba(ink, 0.18)}; }}")
+
+
+def fold_button(w: Any, rolled: bool) -> None:
+    """접기/펼치기 버튼. 접은 메모의 낮은 막대에서는 원 바탕 없이 ⌄ 만 둡니다."""
+    ink = memo_colors(w)["ink"]
+    w.btn_min.setStyleSheet(_circle_button(ink, "transparent" if rolled else rgba(ink, 0.08)))
 
 
 def apply_memo(w: Any) -> None:
@@ -25,7 +31,7 @@ def apply_memo(w: Any) -> None:
     c = memo_colors(w)
     ink = c["ink"]
     gray = rgba(ink, 0.08)
-    for btn in (w.btn_min, w.btn_more, w.btn_max):
+    for btn in (w.btn_min, w.btn_more, w.btn_max, w.btn_close):
         btn.setStyleSheet(_circle_button(ink, gray))
     pinned = w.memo_data.get('is_pinned', False)
     # 고정된 메모는 원을 강조색으로 옅게 칠합니다. (흑백은 글자색)

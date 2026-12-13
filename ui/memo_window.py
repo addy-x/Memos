@@ -1,6 +1,6 @@
 from ui.memo_editor import CodeHighlighter
 from ui.themes import memo_palette
-from ui import modern_style
+from ui import ios_menu, modern_style
 from core import reminders
 from ui import memo_geometry
 from ui.reminder_ui import ask_reminder
@@ -156,7 +156,7 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
         return memo_palette(self.is_dark_bg(), self.memo_window_get_settings())
 
     def show_toast(self, text: str, warn: bool = False) -> None:
-        self.toast_label.setText(("⚠ " + text) if warn else text)
+        self.toast_label.setText(ios_menu.clean(("⚠ " + text) if warn else text, self.memo_window_get_settings()))
         self.toast_label.adjustSize()
         x = self.width() - self.toast_label.width() - 15
         y = self.height() - (self.fmt_bar.geometry().height() if hasattr(self, 'fmt_bar') else 35) - self.toast_label.height() - 20
@@ -174,6 +174,11 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
         self.title_edit.setTextMargins(self.LOCK_BADGE_WIDTH if show else 0, 0, 0, 0)
         if show:
             self.lbl_lock.setFont(self.title_edit.font())
+            if self.is_ios_look():
+                from ui import ios_icons
+                self.lbl_lock.setPixmap(ios_icons.pixmap("lock", "#B3FFFFFF" if self.is_dark_bg() else "#A81C1C1E", 13))
+            else:
+                self.lbl_lock.setText("🔒")
             self.lbl_lock.setGeometry(0, 0, self.LOCK_BADGE_WIDTH, self.title_edit.height())
         self.lbl_lock.setVisible(show)
 
@@ -334,6 +339,8 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
                 self.lock_overlay.sync_geometry()
         if hasattr(self, 'btn_reminder') and not self.btn_reminder.isHidden():
             self.refresh_reminder_badge()
+        if hasattr(self, 'lbl_meta') and not self.lbl_meta.isHidden():
+            self.lbl_meta.setText(self._meta_text())       # 좁아지면 시각을 빼고, 넓어지면 되살림
         if hasattr(self, 'grip'):
             # 📌 접힌 메모와 동일하게 메모 안쪽에 딱 알맞게 안착 (삐져나옴 방지)
             if self._is_rolled_up:
@@ -341,6 +348,7 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
             else:
                 self.grip.move(self.width() - 20, self.height() - 20)
             self.grip.resize(12, 12)
+            self.rolled_edge.place()
 
         # 📌 접힌 상태에서 맞닿아 있을 때만 12px 스냅 멈춤 & 15px 이상 끌면 이탈하여 가로 자유 조절
         applying = getattr(self, '_applying_geometry', False)

@@ -4,7 +4,7 @@ from typing import Any
 
 from PyQt6.QtWidgets import QFileDialog
 
-from ui import themed_dialog
+from ui import ios_menu, themed_dialog
 
 
 class MemoLockMixin:
@@ -92,7 +92,7 @@ class MemoLockMixin:
             return
         self._is_prompting = True
         try:
-            if self._ask_form("🔒 암호 메모", "이 메모의 암호를 입력하세요.", [{"label": "암호", "password": True}],
+            if self._ask_form(ios_menu.clean("🔒 암호 메모", self.memo_window_get_settings()), "이 메모의 암호를 입력하세요.", [{"label": "암호", "password": True}],
                               "열기", validate=lambda values: self.try_unlock(values[0])) is None:
                 return
             self.finish_unlock()
@@ -183,7 +183,7 @@ class MemoLockMixin:
         if changing:
             fields.insert(0, {"label": "지금 암호", "password": True})
         values = self._ask_form(
-            "암호 변경" if changing else "🔒 암호 걸기", "암호를 잊으면 이 메모의 내용은 복구할 수 없습니다.",
+            "암호 변경" if changing else ios_menu.clean("🔒 암호 걸기", self.memo_window_get_settings()), "암호를 잊으면 이 메모의 내용은 복구할 수 없습니다.",
             fields, "암호 변경" if changing else "암호 걸기", validate=check)
         if values is None:
             return

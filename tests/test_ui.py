@@ -1084,26 +1084,32 @@ class DesignStyleTest(UiTestCase):
         self.assertTrue(ex.classic_box.isVisibleTo(ex) and not view.isVisibleTo(ex))
         self.assertEqual((ex.preview_extra(), ex.width(), ex.content_width()), (0, width, content))
 
-    def test_ios_memo_window_moves_close_into_the_menu(self) -> None:
+    def test_ios_memo_window_keeps_close_and_moves_maximize_into_the_menu(self) -> None:
         w = self.open_window("memo-0000")
         self.assertTrue(w.btn_close.isVisibleTo(w) and w.btn_max.isVisibleTo(w))
         self.assertFalse(w.btn_more.isVisibleTo(w))
         self.sm.settings["ui_style"] = "ios"
         w.apply_look()
-        self.assertFalse(w.btn_close.isVisibleTo(w) or w.btn_max.isVisibleTo(w))   # 닫기·최대화는 ⋯ 메뉴와 Esc 로
+        self.assertTrue(w.btn_close.isVisibleTo(w) and not w.btn_max.isVisibleTo(w))   # 닫기는 맨 오른쪽, 최대화는 ⋯ 메뉴로
+        self.assertGreater(w.title_row.indexOf(w.btn_close), w.title_row.indexOf(w.btn_more))
         self.assertTrue(w.btn_more.isVisibleTo(w))
         self.assertIn("FormatBar", w.fmt_widget.styleSheet())                       # 떠 있는 서식 캡슐
         self.assertFalse(w.btn_bold.isVisibleTo(w))                                 # 캡슐에는 몇 개만
         self.assertTrue(w.btn_fmt_bell.isVisibleTo(w) and w.lbl_meta.isVisibleTo(w))
         self.assertLess(w.title_row.indexOf(w.title_edit), 0)                       # 제목은 아랫줄에 크게
         self.assertIn("font-size:15.0pt", w.title_edit.styleSheet().replace(" ", ""))
-        w.toggle_rollup()                                                           # 접으면 캡슐
+        w.toggle_rollup()                                                           # 접으면 거의 각진 막대
         self.assertFalse(w.btn_max.isVisibleTo(w) or w.btn_pin.isVisibleTo(w) or w.btn_more.isVisibleTo(w))
-        self.assertIn(f"border-radius: {w.height() // 2}px", w.bg.styleSheet())
+        self.assertIn("border-radius: 4px", w.bg.styleSheet())
+        self.assertTrue(w.lbl_dot.isVisibleTo(w) and w.lbl_dot.width() == 3)         # 왼쪽의 메모 색 띠
+        self.assertFalse(w.grip.isVisibleTo(w) or w.btn_close.isVisibleTo(w))        # 손잡이가 펼치기 버튼을 덮지 않음
+        self.assertTrue(w.rolled_edge.isVisibleTo(w))
+        self.assertLessEqual(w.btn_min.mapTo(w, QPoint(0, 0)).x() + w.btn_min.width(), w.rolled_edge.x())
         w.toggle_rollup()
         self.assertFalse(w.btn_max.isVisibleTo(w))
         self.assertTrue(w.btn_pin.isVisibleTo(w) and w.btn_more.isVisibleTo(w))
         self.assertIn("border-radius: 16px", w.bg.styleSheet())
+        self.assertTrue(w.grip.isVisibleTo(w) and not w.rolled_edge.isVisibleTo(w))
         self.sm.settings["ui_style"] = "modern"
         w.apply_look()
         self.assertTrue(w.btn_close.isVisibleTo(w) and w.btn_max.isVisibleTo(w))

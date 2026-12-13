@@ -182,7 +182,8 @@ class MemoRollupMixin:
         else:
             memo_geometry.forget_return(data)
 
-        if getattr(self, 'ui_manager', None) and hasattr(self.ui_manager, 'get_theme_icon'):
+        # iOS 디자인의 ⌃/⌄ 는 위의 apply_style_chrome 이 이미 입혔습니다.
+        if not self.is_ios_look() and getattr(self, 'ui_manager', None) and hasattr(self.ui_manager, 'get_theme_icon'):
             is_dark_bg = self.is_dark_bg()
             icon_name = "maximize.svg" if self._is_rolled_up else "rollup.svg"
             self.btn_min.setIcon(self.ui_manager.get_theme_icon(

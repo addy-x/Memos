@@ -13,7 +13,7 @@ from PyQt6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer
 from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import QFrame, QGraphicsBlurEffect, QScrollArea, QVBoxLayout, QWidget
 
-from ui import live_settings, modern_style
+from ui import ios_menu, live_settings, modern_style
 from ui.input_panels import FormPanel, run_panel
 
 # 창 안에 띄울 곳이 없다는 표시. (이때는 부른 쪽이 대화상자로 묻습니다)
@@ -244,7 +244,7 @@ class LockOverlay(PanelOverlay):
             self.hide()
             return
         if self.unlock_panel is None:
-            panel = FormPanel("🔒 암호 메모", "", [{"label": "암호를 입력하세요", "password": True}], "열기",
+            panel = FormPanel(ios_menu.clean("🔒 암호 메모", w.memo_window_get_settings()), "", [{"label": "암호를 입력하세요", "password": True}], "열기",
                               cancel_text=None, validate=lambda values: w.try_unlock(values[0]))
             panel.submitted.connect(lambda values: w.finish_unlock())
             self.unlock_panel = panel
