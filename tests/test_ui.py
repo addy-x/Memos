@@ -1084,6 +1084,39 @@ class DesignStyleTest(UiTestCase):
         self.assertTrue(ex.classic_box.isVisibleTo(ex) and not view.isVisibleTo(ex))
         self.assertEqual((ex.preview_extra(), ex.width(), ex.content_width()), (0, width, content))
 
+    def test_ios_explorer_preview_can_be_hidden_and_window_buttons_stay(self) -> None:
+        self.sm.settings["ui_style"] = "ios"
+        ex = self.explorer()
+        view, width, content = ex.ios_view, ex.width(), ex.content_width()
+        view.btn_preview.click()
+        self.assertFalse(view.preview_col.isVisibleTo(ex))
+        self.assertFalse(self.sm.settings["ios_preview_open"])
+        self.assertEqual((ex.width(), ex.content_width()), (width - ex.IOS_EXTRA_WIDTH, content))   # 창이 그만큼 좁아짐
+        _app.processEvents()
+        self.assertLessEqual(view.minimumSizeHint().width(), ex.MIN_WIDTH - 2 * ex.EDGE_MARGIN)     # 가장 좁은 창에도 들어감
+        for button in (view.btn_win_min, view.btn_win_max, view.btn_win_close, view.btn_preview):
+            self.assertTrue(button.isVisibleTo(ex))                                                 # 창 버튼은 맨 위 줄에 그대로
+        ex.show_toast("📌 화면 고정 켜짐")
+        self.assertEqual(view.notice.text(), "화면 고정 켜짐")
+        ex.close()
+        self.ui.explorer_window = None
+        ex = self.explorer()                                                                        # 다시 열어도 숨긴 채
+        self.assertEqual((ex.preview_extra(), ex.content_width()), (0, content))
+        ex.toggle_ios_preview()
+        self.assertEqual((ex.width(), ex.content_width()), (width, content))
+        self.assertTrue(ex.ios_view.preview_col.isVisibleTo(ex))
+
+    def test_ios_preview_toggled_while_maximized_is_applied_on_restore(self) -> None:
+        self.sm.settings["ui_style"] = "ios"
+        ex = self.explorer()
+        width, content = ex.width(), ex.content_width()
+        ex.toggle_maximize()
+        _app.processEvents()
+        ex.toggle_ios_preview()
+        ex.toggle_maximize()
+        _app.processEvents()
+        self.assertEqual((ex.width(), ex.content_width()), (width - ex.IOS_EXTRA_WIDTH, content))
+
     def test_ios_memo_window_keeps_close_and_moves_maximize_into_the_menu(self) -> None:
         w = self.open_window("memo-0000")
         self.assertTrue(w.btn_close.isVisibleTo(w) and w.btn_max.isVisibleTo(w))

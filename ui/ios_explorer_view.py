@@ -1,7 +1,8 @@
 """iOS 디자인의 메모 탐색기 화면 (iPad 메모 앱처럼 3단).
 
-  ┌ 사이드바 ─────┬ 목록 ───────────────┬ 미리보기 ──────────────────┐
-  │ ● ● ●     ⚙ ◐ │ 전체 메모        ✎  │           ☆  🔔  ⋯  [메모 열기] │
+  ┌ 창 줄: 고정 · 환경설정 ────── (알림 글) ────── 미리보기 켜고 끄기 │ ─ □ ✕ ┐
+  ├ 사이드바 ─────┬ 목록 ───────────────┬ 미리보기 ──────────────────┤
+  │               │ 전체 메모        ✎  │           ☆  🔔  ⋯  [메모 열기] │
   │ 전체 메모  128 │ 메모 128개          │      2026년 12월 10일 · 개인     │
   │ 즐겨찾기     6 │ [ 검색           ]  │ 주말 장보기                    │
   │ 알림 예정    4 │ (최근 수정|제목|폴더)│ ◉ 우유 2팩                     │
@@ -157,6 +158,8 @@ class IosExplorerView(QFrame):
 
     SIDEBAR_W = 230
     LIST_W = 340
+    LIST_MIN_W = 300              # 미리보기를 숨겼을 때 목록의 최소 너비 (탐색기의 가장 좁은 창에 사이드바와 함께 들어감)
+    STRIP_H = 40
 
     def __init__(self, ex: Any) -> None:
         super().__init__()
@@ -166,12 +169,17 @@ class IosExplorerView(QFrame):
         self.tag = ""
         self.sort = "updated"         # updated / title / folder
         self.memo: Optional[Dict[str, Any]] = None
-        outer = QHBoxLayout(self)
+        outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        outer.addWidget(self._build_sidebar())
-        outer.addWidget(self._build_list())
-        outer.addWidget(self._build_preview(), 1)
+        outer.addWidget(self._build_strip())
+        columns = QHBoxLayout()
+        columns.setSpacing(0)
+        self.list_col, self.preview_col = self._build_list(), self._build_preview()
+        columns.addWidget(self._build_sidebar())
+        columns.addWidget(self.list_col)
+        columns.addWidget(self.preview_col, 1)
+        outer.addLayout(columns, 1)
 
     # ── 만들기 ───────────────────────────────────────────────────────────────
     def _small(self, text: str, tip: str, slot: Any, name: str = "Round") -> QPushButton:
@@ -183,6 +191,48 @@ class IosExplorerView(QFrame):
         b.clicked.connect(slot)
         return b
 
+    def _build_strip(self) -> QWidget:
+        """창 맨 위의 얇은 줄. 빈 곳을 끌면 창이 움직이고, 두 번 누르면 최대화합니다."""
+        strip = QFrame()
+        strip.setObjectName("IosStrip")
+        strip.setFixedHeight(self.STRIP_H)
+        lay = QHBoxLayout(strip)
+        lay.setContentsMargins(10, 0, 8, 0)
+        lay.setSpacing(2)
+        ex = self.ex
+        self.btn_pin = self._small("", "항상 위에 고정", ex.toggle_explorer_pin, "Strip")
+        # 라이트/다크는 앱 안의 설정이라 늘 보이는 버튼 대신 톱니 메뉴 안에 둡니다 (애플 지침: 앱 전용 외관 설정은 앞에 두지 않음)
+        self.btn_gear = self._small("", "환경설정 · 라이트/다크", self._gear_menu, "Strip")
+        self.notice = QLabel("")                         # 탐색기의 알림 글(토스트)이 잠깐 나오는 자리
+        self.notice.setObjectName("Muted")
+        self.notice.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.notice.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.btn_preview = self._small("", "미리보기 숨기기", ex.toggle_ios_preview, "Strip")
+        self.btn_win_min = self._small("", "최소화", ex.showMinimized, "Strip")
+        self.btn_win_max = self._small("", "최대화", ex.toggle_maximize, "Strip")
+        self.btn_win_close = self._small("", "닫기", ex.close, "Strip")
+        lay.addWidget(self.btn_pin)
+        lay.addWidget(self.btn_gear)
+        lay.addWidget(self.notice, 1)
+        lay.addWidget(self.btn_preview)
+        lay.addSpacing(10)
+        for b in (self.btn_win_min, self.btn_win_max, self.btn_win_close):
+            lay.addWidget(b)
+        return strip
+
+    def mouseDoubleClickEvent(self, e: Any) -> None:
+        if e.button() == Qt.MouseButton.LeftButton and e.position().y() < self.STRIP_H:
+            self.ex.toggle_maximize()
+            return
+        super().mouseDoubleClickEvent(e)
+
+    def show_preview(self, opening: bool) -> None:
+        """미리보기 칸을 보이거나 숨깁니다. 숨기면 목록이 남는 너비를 모두 씁니다. (창 너비는 탐색기가 바꿈)"""
+        self.preview_col.setVisible(opening)
+        self.list_col.setMinimumWidth(self.LIST_W if opening else self.LIST_MIN_W)
+        self.list_col.setMaximumWidth(self.LIST_W if opening else 16777215)
+        self.btn_preview.setToolTip("미리보기 숨기기" if opening else "미리보기 보기")
+
     def _build_sidebar(self) -> QWidget:
         side = QFrame()
         side.setObjectName("IosSidebar")
@@ -190,19 +240,6 @@ class IosExplorerView(QFrame):
         lay = QVBoxLayout(side)
         lay.setContentsMargins(14, 14, 10, 14)
         lay.setSpacing(6)
-        top = QHBoxLayout()
-        top.setSpacing(8)
-        ex = self.ex
-        top.addStretch()
-        self.btn_pin = self._small("", "항상 위에 고정", ex.toggle_explorer_pin)
-        # 라이트/다크는 앱 안의 설정이라 늘 보이는 버튼 대신 톱니 메뉴 안에 둡니다 (애플 지침: 앱 전용 외관 설정은 앞에 두지 않음)
-        self.btn_theme = self._small("", "라이트/다크", ex.toggle_app_theme)
-        self.btn_theme.hide()
-        self.btn_gear = self._small("", "환경설정 · 라이트/다크", self._gear_menu)
-        for b in (self.btn_pin, self.btn_gear):
-            top.addWidget(b)
-        lay.addLayout(top)
-        lay.addSpacing(6)
         self.nav = QListWidget()
         self.nav.setObjectName("IosNav")
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -226,7 +263,6 @@ class IosExplorerView(QFrame):
     def _build_list(self) -> QWidget:
         col = QFrame()
         col.setObjectName("IosListCol")
-        col.setFixedWidth(self.LIST_W)
         lay = QVBoxLayout(col)
         lay.setContentsMargins(16, 14, 16, 10)
         lay.setSpacing(8)
@@ -294,13 +330,6 @@ class IosExplorerView(QFrame):
         self.btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_open.clicked.connect(self.open_memo)
         for b in (self.btn_fav, self.btn_bell, self.btn_more, self.btn_open):
-            top.addWidget(b)
-        # 창 버튼: 최소화·최대화·닫기 (iOS 디자인에는 제목 줄이 없어 오른쪽 위에 회색 원으로)
-        top.addSpacing(10)
-        self.btn_win_min = self._small("", "최소화", self.ex.showMinimized)
-        self.btn_win_max = self._small("", "최대화/복원", self.ex.toggle_maximize)
-        self.btn_win_close = self._small("", "닫기", self.ex.close)
-        for b in (self.btn_win_min, self.btn_win_max, self.btn_win_close):
             top.addWidget(b)
         lay.addLayout(top)
         self.meta = QLabel("")
@@ -653,6 +682,7 @@ class IosExplorerView(QFrame):
         menu = QMenu(self)
         menu.setStyleSheet(modern_style.menu_qss(settings))
         menu.addAction("환경설정…", self.ex.ui_manager.toggle_settings)
+        menu.addAction("미리보기 숨기기" if self.ex.ios_preview_open() else "미리보기 보기", self.ex.toggle_ios_preview)
         menu.addAction("라이트 모드로" if dark else "다크 모드로", self.ex.toggle_app_theme)
         ios_menu.dress(menu, settings)
         menu.exec(self.btn_gear.mapToGlobal(self.btn_gear.rect().bottomLeft()))
@@ -673,16 +703,17 @@ class IosExplorerView(QFrame):
         pinned = bool(getattr(self.ex, 'is_pinned', False))
         fav = self.btn_fav.property("fav") is True
         pairs = ((self.btn_pin, "pin_on" if pinned else "pin", ink if pinned else soft_name),
-                 (self.btn_theme, "sun" if dark else "moon", soft_name), (self.btn_gear, "gear", soft_name),
+                 (self.btn_preview, "panel_right", soft_name), (self.btn_gear, "gear", soft_name),
                  (self.btn_code, "code", tint), (self.btn_new, "new", tint),
                  (self.btn_fav, "star_on" if fav else "star", tint if fav else soft_name),
                  (self.btn_bell, "bell", soft_name), (self.btn_more, "more", soft_name),
-                 (self.btn_win_min, "minus", soft_name), (self.btn_win_max, "expand", soft_name),
+                 (self.btn_win_min, "minus", soft_name), (self.btn_win_max, "unmaximize" if self.ex.isMaximized() else "maximize", soft_name),
                  (self.btn_win_close, "close", soft_name))
         for btn, name, color in pairs:
             btn.setText("")
             btn.setIcon(ios_icons.icon(name, color, 16))
             btn.setIconSize(QSize(16, 16))
+        self.btn_win_max.setToolTip("복원" if self.ex.isMaximized() else "최대화")
         self.search_icon.setIcon(ios_icons.icon("search", soft_name, 15))
 
     def apply_style(self) -> None:
@@ -698,14 +729,20 @@ class IosExplorerView(QFrame):
         line = modern_style.rgba(ink, 0.10)
         font = modern_style.UI_FONT
         card = pal['card']
+        # 미리보기를 숨기면 목록이 창의 오른쪽 끝이 됨
+        list_edge = f"border-right: 1px solid {line};" if self.ex.ios_preview_open() else "border-bottom-right-radius: 14px;"
         chip = modern_style.rgba(ink, 0.10) if mono else modern_style.rgba(NOTES_YELLOW, 0.40)
         self.setStyleSheet(f"""
             QFrame#IosExplorer {{ background: transparent; }}
             QFrame#IosExplorer QLabel {{ color: {ink}; font-family: {font}; background: transparent; }}
             QFrame#IosSidebar {{ background: {side_bg}; border-right: 1px solid {line};
-                border-top-left-radius: 14px; border-bottom-left-radius: 14px; }}
-            QFrame#IosListCol {{ background: {card}; border-right: 1px solid {line}; }}
-            QFrame#IosPreviewCol {{ background: {card}; border-top-right-radius: 14px; border-bottom-right-radius: 14px; }}
+                border-bottom-left-radius: 14px; }}
+            QFrame#IosStrip {{ background: {side_bg}; border-bottom: 1px solid {line};
+                border-top-left-radius: 14px; border-top-right-radius: 14px; }}
+            QPushButton#Strip {{ background: transparent; border: none; border-radius: 7px; }}
+            QPushButton#Strip:hover {{ background: {modern_style.rgba(ink, 0.10)}; }}
+            QFrame#IosListCol {{ background: {card}; {list_edge} }}
+            QFrame#IosPreviewCol {{ background: {card}; border-bottom-right-radius: 14px; }}
             QPushButton#Round {{ background: {modern_style.rgba(ink, 0.07)}; color: {ink}; border: none; border-radius: 15px;
                 font-size: 11pt; font-family: {font}; }}
             QPushButton#Round:hover {{ background: {modern_style.rgba(ink, 0.14)}; }}

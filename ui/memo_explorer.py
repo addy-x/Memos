@@ -1,11 +1,11 @@
 from ui.overlay import WindowOverlay
 from ui.settings_window import SettingsWindow
-from ui import modern_style
+from ui import ios_menu, modern_style
 from core import folders
 from ui import screen_bounds
 from typing import List, Dict, Any, Optional
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QApplication, QFrame, QSizeGrip, QListWidget
-from PyQt6.QtCore import Qt, QPoint, QSize, QTimer
+from PyQt6.QtCore import QEvent, Qt, QPoint, QRect, QSize, QTimer
 from PyQt6.QtGui import QGuiApplication, QShortcut, QKeySequence
 from ui.explorer_folders import ExplorerFoldersMixin
 from ui.explorer_panels import ExplorerPanelsMixin
@@ -42,6 +42,8 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         self._sidebar_extra: int = 0
         self._preview_extra: int = 0        # iOS 3단 배치의 오른쪽 미리보기 칸 너비 (사이드바처럼 본래 크기에서 뺌)
         self._three_columns: bool = False
+        self._late_width: int = 0           # 최대화한 동안 미뤄 둔 너비 변화와, 최대화하기 전의 창 자리
+        self._normal_geometry: Optional[QRect] = None
         self._checked_ids: set = set()      # 체크해 둔 메모의 id (목록을 다시 그려도 유지)
         # 환경설정 패널: 열면 탐색기 창이 그만큼 옆으로 늘어납니다. (오른쪽에 자리가 없으면 왼쪽)
         self.settings_panel: Optional[SettingsWindow] = None
@@ -251,9 +253,17 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
             self.btn_win_max.setText("")
             self.btn_win_max.setToolTip("최대화")
         else:
+            self._normal_geometry = self.geometry()
             self.showMaximized()
             self.btn_win_max.setText("")
             self.btn_win_max.setToolTip("복원")
+
+    def changeEvent(self, event: Any) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            if getattr(self, 'ios_view', None) is not None:
+                self.ios_view.apply_style()              # 최대화 ↔ 복원 아이콘
+            QTimer.singleShot(0, self._apply_late_width)
 
     def toggle_app_theme(self) -> None:
         cur = self.ui_manager.sync_manager.settings.get('app_theme', 'white')
@@ -368,10 +378,14 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         self.stat_icon.hide()
         self.stat_label.hide()
         self.toast.show()
+        if self.ios_view is not None:                    # iOS 디자인에서는 창 맨 위 줄에
+            self.ios_view.notice.setText(ios_menu.plain(m))
         self._toast_timer.start(3500)
 
     def hide_toast(self) -> None:
         self.toast.hide()
+        if self.ios_view is not None:
+            self.ios_view.notice.clear()
         self.stat_icon.show()
         self.stat_label.show()
 
