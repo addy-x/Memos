@@ -307,6 +307,8 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
 
     def eventFilter(self, obj: Any, event: Any) -> bool:
         if hasattr(self, 'title_edit') and obj == self.title_edit:
+            if event.type() == QEvent.Type.Resize and hasattr(self, 'lbl_lock'):
+                self.lbl_lock.resize(self.LOCK_BADGE_WIDTH, self.title_edit.height())     # 제목 칸의 높이가 나중에 정해져도 자물쇠가 잘리지 않게
             if event.type() == QEvent.Type.MouseButtonDblClick and event.button() == Qt.MouseButton.LeftButton:
                 self.toggle_rollup()
                 return True

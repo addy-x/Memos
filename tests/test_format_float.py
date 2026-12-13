@@ -114,5 +114,20 @@ class FloatingFormatBarTest(support.UiTestCase):
         self.assertEqual(w.format_bar_cover(), 0)
 
 
+class RolledLockBadgeTest(support.UiTestCase):
+    def test_lock_is_not_cut_off_after_folding(self) -> None:
+        self.sm.settings.update(ui_style="ios", default_rolled_height=36)
+        w = self.open_window("memo-0001")
+        self.answers[:] = ["pw12", "pw12"]
+        w.set_memo_password()
+        for _ in range(2):
+            w.toggle_rollup()                                                          # 접는 도중에는 제목 칸이 잠깐 아주 낮아짐
+            pump()
+            self.assertTrue(w.lbl_lock.isVisibleTo(w))
+            self.assertEqual(w.lbl_lock.height(), w.title_edit.height())
+            self.assertGreaterEqual(w.lbl_lock.height(), 13)                           # 자물쇠 그림의 높이
+            w.toggle_rollup()
+
+
 if __name__ == "__main__":
     unittest.main()
