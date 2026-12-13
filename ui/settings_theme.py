@@ -56,7 +56,7 @@ class ThemeTabMixin:
         scroll_font.setFrameShape(QFrame.Shape.NoFrame)
         scroll_font.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll_font.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.tabs.addTab(scroll_font, "테마 & 서식")
+        self.tabs.addTab(scroll_font, "테마 && 서식")
 
     def _build_format_group(self) -> Any:
         """기본 글꼴·색·코드 테마와 앱 색 테마."""

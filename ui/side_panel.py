@@ -2,19 +2,23 @@
 
 알림 설정이나 이전 내용처럼 메모 안에 다 들어가지 않는 화면을, 메모 오른쪽에 붙여서 보여 줍니다.
 메모와 같은 바탕색을 쓰고 맞닿는 쪽에는 테두리를 두지 않아 한 덩어리처럼 보이며, 크기는 메모와 따로 가집니다.
+(iOS 디자인에서는 모서리가 둥글어 맞붙일 수 없으므로, 조금 띄운 둥근 카드로 보여 줍니다)
 (내용이 다 보이도록 최소 크기가 있어, 메모가 작거나 접혀 있어도 잘리지 않습니다)
 오른쪽에 자리가 없으면 왼쪽에 붙습니다. 메모를 옮기면 따라 움직이고, 메모를 숨기거나 닫으면 함께 닫힙니다.
 """
 from typing import Any, Optional
 
 from PyQt6.QtCore import QEvent, QObject, QPoint, Qt
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from ui import modern_style, screen_bounds
+from ui import ios_style, modern_style, screen_bounds
 from ui.input_panels import run_panel
 
 
 class SidePanel(QWidget):
+    IOS_GAP = 8                          # iOS 디자인에서 메모와 패널 사이의 간격
+
     def __init__(self, memo_window: Any) -> None:
         super().__init__(None)
         self.memo_window = memo_window
@@ -26,6 +30,7 @@ class SidePanel(QWidget):
         self.setWindowFlags(flags)
         self.setObjectName("MemoSidePanel")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)      # 둥근 모서리 밖이 비치게
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(14, 10, 14, 14)
@@ -47,6 +52,9 @@ class SidePanel(QWidget):
         outer.addLayout(self.holder, 1)
         memo_window.installEventFilter(self)
 
+    def paintEvent(self, event: Any) -> None:
+        modern_style.paint_styled(self)
+
     # ── 모양·위치 ────────────────────────────────────────────────────────────
     def apply_style(self) -> None:
         """메모와 같은 바탕색. 메모와 맞닿는 쪽에는 테두리를 두지 않습니다."""
@@ -54,9 +62,17 @@ class SidePanel(QWidget):
         colors = modern_style.memo_colors(w)
         bg_color, edge = colors["bg"], colors["edge"]
         joined = "right" if self._on_left else "left"
+        shape = "border-radius: 16px;" if colors["ios"] else f"border-{joined}: none;"
         self.setStyleSheet(
-            f"QWidget#MemoSidePanel {{ background-color: {bg_color}; border: 1px solid {edge}; border-{joined}: none; }}"
+            f"QWidget#MemoSidePanel {{ background-color: {bg_color}; border: 1px solid {edge}; {shape} }}"
             + modern_style.memo_form_qss(w))
+        if colors["ios"]:
+            ios_style.round_close(self.btn_close, colors["ink"])
+        else:
+            self.btn_close.setIcon(QIcon())
+            self.btn_close.setText("✕")
+            self.btn_close.setStyleSheet("")
+            self.btn_close.setFixedSize(28, 24)
         self.setWindowOpacity(w.windowOpacity())
 
     def place(self) -> None:
@@ -65,10 +81,11 @@ class SidePanel(QWidget):
         frame = w.bg.mapToGlobal(QPoint(0, 0))
         left, top, width = frame.x(), frame.y(), w.bg.width()
         area = screen_bounds.work_area(w)
-        x = left + width - 1                                  # 메모의 오른쪽 테두리에 겹쳐 붙임
-        on_left = area is not None and x + self.width() > area.left() + area.width() and left - self.width() + 1 >= area.left()
+        gap = self.IOS_GAP if modern_style.is_ios(w.memo_window_get_settings()) else -1      # -1: 메모의 테두리에 겹쳐 붙임
+        x = left + width + gap
+        on_left = area is not None and x + self.width() > area.left() + area.width() and left - self.width() - gap >= area.left()
         if on_left:
-            x = left - self.width() + 1
+            x = left - self.width() - gap
         if on_left != self._on_left:
             self._on_left = on_left
             self.apply_style()

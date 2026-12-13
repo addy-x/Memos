@@ -311,6 +311,7 @@ def apply_settings(win: Any) -> None:
     win.title_label.setStyleSheet(
         f"font-size: {pt + 1}pt; font-weight: 700; color: {ink}; background: transparent; font-family: {_ms.UI_FONT};")
     style_window_buttons(ink, win.btn_win_close, win.btn_win_min)
+    win.place_save_button(False)
 
 
 # ═══ 메모 창 ═════════════════════════════════════════════════════════════════

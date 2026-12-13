@@ -1,7 +1,7 @@
 from core.defaults import DEFAULT_SHORTCUTS
 from core.sync_manager import is_auto_start_enabled
 from ui.themes import app_palette
-from ui import modern_style
+from ui import ios_menu, modern_style
 from ui.wheel_guard import guard_wheel
 from ui import screen_bounds
 from ui.reminder_ui import DEFAULT_POPUP_CORNER, DEFAULT_QUICK_MINUTES, quick_minutes
@@ -153,7 +153,7 @@ class SettingsWindow(GeneralTabMixin, SyncTabMixin, ThemeTabMixin, ShortcutTabMi
         """제목 줄: 가운데에 제목, 왼쪽에 알림(토스트), 오른쪽 끝에 최소화·닫기."""
         title_bar = QGridLayout()
         title_bar.setContentsMargins(0, 0, 0, 0)
-        title_buttons = QHBoxLayout()
+        title_buttons = self.title_buttons = QHBoxLayout()
         title_buttons.setSpacing(6)
         title_buttons.addStretch(1)
         self.btn_win_min = QPushButton("")
@@ -302,6 +302,7 @@ class SettingsWindow(GeneralTabMixin, SyncTabMixin, ThemeTabMixin, ShortcutTabMi
 
         self._apply_font_scale()
         modern_style.apply_settings(self)
+        ios_menu.dress_labels(self, self.sm.settings)
 
     def resizeEvent(self, event) -> None:
         """창 크기 변경 시 폰트 크기를 동적으로 재계산하여 적용합니다."""
@@ -372,8 +373,33 @@ class SettingsWindow(GeneralTabMixin, SyncTabMixin, ThemeTabMixin, ShortcutTabMi
         """저장하지 않은 변경이 있으면 저장 버튼에 표시합니다."""
         if getattr(self, '_baseline', None) is None or getattr(self, '_loading_form', False):
             return
-        self.sb.setText("  설정 저장  ●" if self.is_dirty() else "  설정 저장")
-        self.sb.setToolTip("저장하지 않은 변경이 있습니다" if self.is_dirty() else "")
+        dirty = self.is_dirty()
+        if self._ios_save:                               # iOS: 제목 줄의 작은 단추. 바뀐 것이 있을 때만 강조색
+            self.sb.setText("저장")
+            modern_style.polish_property(self.sb, "dirty", dirty)
+        else:
+            self.sb.setText("  설정 저장  ●" if dirty else "  설정 저장")
+        self.sb.setToolTip("저장하지 않은 변경이 있습니다" if dirty else "")
+
+    _ios_save = False
+
+    def place_save_button(self, in_title: bool) -> None:
+        """저장 버튼의 자리: iOS 디자인은 제목 줄의 닫기 왼쪽에 작게, 나머지는 탭 위에 크게."""
+        if in_title == self._ios_save:
+            return
+        self._ios_save = in_title
+        if self._embedded:                               # iOS 는 둥근 바탕 안쪽에 여백을 둠
+            self.layout().setContentsMargins(*((14, 8, 10, 0) if in_title else (0, 0, 0, 0)))
+        if in_title:
+            self.layout().removeWidget(self.sb)
+            self.title_buttons.insertWidget(1, self.sb)
+            self.sb.setFixedHeight(28)
+        else:
+            self.title_buttons.removeWidget(self.sb)
+            self.layout().insertWidget(1, self.sb)
+            self.sb.setFixedHeight(40)
+            modern_style.polish_property(self.sb, "dirty", None)
+        self._refresh_dirty()
 
     def _watch_changes(self) -> None:
         """값을 바꿀 때마다 저장 버튼의 표시를 맞춥니다."""

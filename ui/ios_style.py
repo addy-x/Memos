@@ -88,3 +88,66 @@ def apply_explorer_filters(ex: Any) -> None:
                             (ex.btn_filter_code, "CODE", "codememo.svg")):
         color = c["on_strong"] if ex.filter_mode == mode else c["ink"]
         btn.setIcon(ex.ui_manager.get_theme_icon(icon, c["dark"], override_color=color))
+
+
+# ═══ 닫기 버튼 ═══════════════════════════════════════════════════════════════
+def round_close(btn: Any, ink: str) -> None:
+    """패널·대화상자·환경설정의 닫기: 회색 원 안의 가는 ✕."""
+    from PyQt6.QtCore import QSize
+    from ui import ios_icons
+    btn.setText("")
+    btn.setIcon(ios_icons.icon("close", ink, 14))
+    btn.setIconSize(QSize(14, 14))
+    btn.setFixedSize(26, 26)
+    btn.setStyleSheet(_circle_button(ink, rgba(ink, 0.08)))
+
+
+# ═══ 환경설정 ════════════════════════════════════════════════════════════════
+SETTINGS_TABS = ("gear", "cloud", "palette", "keyboard")
+
+
+def apply_settings(win: Any) -> None:
+    """iPhone 설정처럼: 옅은 회색 바탕에 테두리 없는 흰 카드, 제목 줄의 작은 '저장' 과 회색 닫기."""
+    from PyQt6.QtGui import QIcon
+    from ui import ios_icons
+    settings = win.sm.settings
+    modern_style.apply_settings.__wrapped__(win)
+    pal, dark = modern_style.app_palette(settings)
+    c = modern_style.app_colors(settings)
+    ink, muted = c["ink"], modern_style.ios_muted(c["ink"], dark)
+    ground = pal['bg'] if dark else "#F2F2F7"
+    if c["neo"] and not dark:
+        ground = "#F2F2F2"
+    line = rgba(ink, 0.10)
+    win.setStyleSheet(win.styleSheet() + f"""
+        QWidget {{ background-color: transparent; }}
+        QWidget#SettingsWindow {{ background-color: {ground}; border-radius: 14px; }}
+        QToolTip, QComboBoxPrivateContainer, QMenu {{ background-color: {pal['card']}; color: {ink}; }}
+        QTabWidget::pane, QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
+        QTabBar::tab {{ background: transparent; color: {muted}; padding: 7px 12px; margin-right: 2px; }}
+        QTabBar::tab:hover {{ background: {rgba(ink, 0.05)}; color: {ink}; }}
+        QTabBar::tab:selected {{ background: {pal['card'] if not dark else rgba(ink, 0.14)}; color: {ink}; }}
+        QGroupBox {{ border: none; border-radius: 12px; margin-top: 26px; padding-top: 0; background: {pal['card']}; }}
+        QGroupBox::title {{ subcontrol-origin: margin; left: 10px; top: 4px; padding: 0 4px; color: {muted}; }}
+        QGroupBox QLineEdit, QGroupBox QComboBox, QGroupBox QSpinBox {{ border: 1px solid transparent; background-color: {rgba(ink, 0.06)}; }}
+        QGroupBox QLineEdit:focus, QGroupBox QComboBox:focus, QGroupBox QSpinBox:focus {{ border-color: {c['strong']}; }}
+        QGroupBox QSpinBox QLineEdit, QGroupBox QComboBox QLineEdit {{ background: transparent; border: none; }}
+        QGroupBox QComboBox QAbstractItemView {{ background-color: {pal['card']}; }}
+        QGroupBox QPushButton {{ background-color: {rgba(ink, 0.07)}; }}
+        QGroupBox QPushButton:hover {{ background-color: {rgba(ink, 0.13)}; }}
+        QKeySequenceEdit QLineEdit {{ background-color: {rgba(ink, 0.06)}; }}
+        QComboBox QAbstractItemView {{ background-color: {pal['card']}; }}
+        QTableWidget {{ border: none; border-radius: 12px; background: {pal['card']}; }}
+        QHeaderView::section {{ border-bottom: 1px solid {line}; }}
+    """)
+    for i, name in enumerate(SETTINGS_TABS):
+        win.tabs.setTabIcon(i, ios_icons.icon(name, ink, 16))
+    win.btn_test_url.setIcon(ios_icons.icon("search", ink, 16))
+    win.btn_change_path.setIcon(ios_icons.icon("folder", ink, 16))
+    round_close(win.btn_win_close, ink)
+    win.place_save_button(True)
+    win.sb.setIcon(QIcon())
+    win.sb.setStyleSheet(
+        f"QPushButton {{ background: {rgba(ink, 0.08)}; color: {muted}; border: none; border-radius: 14px; padding: 0 14px; "
+        f"font-weight: 700; font-size: 9.5pt; font-family: {modern_style.UI_FONT}; }} "
+        f"QPushButton[dirty=\"true\"] {{ background: {c['strong']}; color: {c['on_strong']}; }}")

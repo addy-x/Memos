@@ -1117,6 +1117,35 @@ class DesignStyleTest(UiTestCase):
         _app.processEvents()
         self.assertEqual((ex.width(), ex.content_width()), (width - ex.IOS_EXTRA_WIDTH, content))
 
+    def test_ios_reminder_panel_calendar_follows_the_memo_color(self) -> None:
+        from ui.reminder_ui import ReminderForm
+        self.sm.settings.update(ui_style="ios", app_theme="white")                  # 앱은 밝고
+        w = self.open_window("memo-0000")
+        w.memo_data["bg_color"] = "#2C2C2E"                                         # 메모만 어두울 때
+        w.apply_look()
+        self.assertLess(ReminderForm(None, memo_window=w).calendar.back.lightness(), 90)
+        self.assertGreater(ReminderForm(None).calendar.back.lightness(), 200)       # 탐색기에서는 앱 색
+
+    def test_ios_settings_save_button_moves_into_the_title_row_and_back(self) -> None:
+        self.sm.settings["ui_style"] = "ios"
+        ex = self.explorer()
+        ex.open_settings_panel()
+        panel = ex.settings_panel
+        self.assertEqual(panel.tabs.tabText(2), "테마 && 서식")                      # & 하나면 밑줄 글자로 먹힘
+        self.assertEqual((panel.sb.text(), panel.sb.height()), ("저장", 28))
+        self.assertGreaterEqual(panel.title_buttons.indexOf(panel.sb), 0)
+        self.assertFalse(panel.sb.property("dirty"))
+        panel.spin_relock_min.setValue(panel.spin_relock_min.value() + 1)
+        self.assertTrue(panel.sb.property("dirty"))                                 # 바뀐 것이 있으면 강조색
+        panel.sb.click()
+        self.assertFalse(panel.is_dirty())
+        self.assertFalse(panel.app_font_note.text().startswith("⚠"))
+        self.sm.settings["ui_style"] = "modern"
+        panel.apply_theme_style()
+        self.assertEqual((panel.sb.text(), panel.sb.height()), ("  설정 저장", 40))
+        self.assertLess(panel.title_buttons.indexOf(panel.sb), 0)
+        self.assertTrue(panel.app_font_note.text().startswith("⚠"))
+
     def test_ios_memo_window_keeps_close_and_moves_maximize_into_the_menu(self) -> None:
         w = self.open_window("memo-0000")
         self.assertTrue(w.btn_close.isVisibleTo(w) and w.btn_max.isVisibleTo(w))

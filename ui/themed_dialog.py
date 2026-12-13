@@ -11,7 +11,7 @@ from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import QColor, QGuiApplication
 from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QLayout, QPushButton, QVBoxLayout, QWidget
 
-from ui import live_settings, modern_style, overlay, screen_bounds
+from ui import ios_style, live_settings, modern_style, overlay, screen_bounds
 from ui.input_panels import ChoicePanel, ColorPanel, FormPanel
 
 
@@ -31,6 +31,9 @@ class ThemedDialog(QDialog):
         self.setObjectName("ThemedDialog")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(modern_style.dialog_qss(live_settings.current()))
+        ios = modern_style.is_ios(live_settings.current())
+        if ios:
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)      # 둥근 모서리 밖이 비치게
         self._drag_from: Optional[QPoint] = None
         self._placed = False
 
@@ -56,6 +59,8 @@ class ThemedDialog(QDialog):
         self.btn_close.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.btn_close.setAutoDefault(False)
         self.btn_close.clicked.connect(self.reject)
+        if ios:
+            ios_style.round_close(self.btn_close, modern_style.app_colors(live_settings.current())["ink"])
         bar.addWidget(self.btn_close)
         outer.addWidget(self.title_bar)
 
@@ -64,6 +69,9 @@ class ThemedDialog(QDialog):
         self.body.setContentsMargins(16, 12, 16, 16)
         self.body.setSpacing(10)
         outer.addWidget(holder, 1)
+
+    def paintEvent(self, event: Any) -> None:
+        modern_style.paint_styled(self)
 
     # ── 버튼 줄 ──────────────────────────────────────────────────────────────
     def add_buttons(self, ok_text: str = "확인", cancel_text: Optional[str] = "취소", danger: bool = False,

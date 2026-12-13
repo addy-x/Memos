@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict, Iterator
 
 from PyQt6.QtCore import QRectF, QPointF, Qt
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen, QPixmap, QPolygonF
-from PyQt6.QtWidgets import QPushButton
+from PyQt6.QtWidgets import QPushButton, QStyle, QStyleOption
 
 from ui.themes import app_palette
 
@@ -475,6 +475,11 @@ def _ios_form_qss(pal: Dict[str, Any], is_dark: bool, on_bg: str, on_text: str) 
         QCalendarWidget QAbstractItemView {{ selection-background-color: transparent; selection-color: {pal['text']}; }}
         QPushButton[role="primary"] {{ border-radius: 12px; padding: 10px 16px; font-size: 10.5pt; }}
         QPushButton {{ border-radius: 12px; }}
+        QLineEdit, QTextEdit {{ selection-background-color: {on_bg}; selection-color: {on_text}; }}
+        QDialog#ThemedDialog {{ background: {pal['card']}; border: 1px solid {pal['border']}; border-radius: 16px; }}
+        QWidget#DialogTitleBar {{ background: transparent; border: none; }}
+        QScrollArea#OverlayCardScroll {{ border: 1px solid {pal['border']}; border-radius: 16px; }}
+        QScrollArea#OverlayCardScroll > QWidget, QFrame#OverlayCard {{ background: transparent; }}
     """
 
 
@@ -506,6 +511,24 @@ def style_window_buttons(ink: str, close: Any, *others: Any) -> None:
         btn.setStyleSheet(_flat_button(ink))
     close.setStyleSheet(f"QPushButton {{ background: transparent; border: none; border-radius: {r(13)}; }} "
                         f"QPushButton:hover {{ background: {DANGER}; }}")
+
+
+def paint_styled(widget: Any) -> None:
+    """뒤가 비치는(WA_TranslucentBackground) 창의 바탕·테두리를 스타일시트대로 그립니다. paintEvent 에서 부릅니다.
+    (이런 창은 Qt 가 바탕을 저절로 칠하지 않습니다)"""
+    option = QStyleOption()
+    option.initFrom(widget)
+    painter = QPainter(widget)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    widget.style().drawPrimitive(QStyle.PrimitiveElement.PE_Widget, option, painter, widget)
+    painter.end()
+
+
+def polish_property(widget: Any, name: str, value: Any) -> None:
+    """스타일시트가 보는 속성을 바꾸고 모양을 다시 입힙니다."""
+    widget.setProperty(name, value)
+    widget.style().unpolish(widget)
+    widget.style().polish(widget)
 
 
 def set_save_icon(win: Any, color: str) -> None:
@@ -912,6 +935,7 @@ def apply_settings(win: Any) -> None:
     win.title_label.setStyleSheet(
         f"font-size: {pt + 1}pt; font-weight: 700; color: {text}; background: transparent; font-family: {UI_FONT};")
     style_window_buttons(text, win.btn_win_close, win.btn_win_min)
+    win.place_save_button(False)
 
 
 # ═══ 메모 창 ═════════════════════════════════════════════════════════════════

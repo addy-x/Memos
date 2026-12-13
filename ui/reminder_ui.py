@@ -270,8 +270,10 @@ class ReminderForm(QWidget):
         "<b>*</b> 모든 값 &nbsp;·&nbsp; <b>1,15</b> 1과 15 &nbsp;·&nbsp; <b>1-5</b> 1부터 5까지 &nbsp;·&nbsp; <b>*/10</b> 10마다"
     )
 
-    def __init__(self, current: Optional[Dict[str, Any]] = None, title: str = "", heading: str = "") -> None:
+    def __init__(self, current: Optional[Dict[str, Any]] = None, title: str = "", heading: str = "", memo_window: Any = None) -> None:
+        """memo_window 를 주면 그 메모의 색으로 그립니다. (메모 옆 패널). 없으면 앱 색 테마."""
         super().__init__()
+        self.memo_window = memo_window
         self.result_reminder: Optional[Dict[str, Any]] = None
         self.cleared = False
         current = reminders.normalize(current)
@@ -326,9 +328,13 @@ class ReminderForm(QWidget):
         """빠른 선택(알약) → [달력 + 시간] 카드 → [반복 스위치 + 방식 + 요일] 카드 → 확인. 입력 칸 자체는 그대로."""
         from ui import ios_icons
         settings = live_settings.current()
-        colors = modern_style.app_colors(settings)
-        pal, dark = modern_style.app_palette(settings)
-        ink, accent = colors["ink"], (colors["ink"] if colors["neo"] else pal['accent'])
+        if self.memo_window is not None:
+            colors = modern_style.memo_colors(self.memo_window)
+            ground = colors["bg"]
+        else:
+            colors = modern_style.app_colors(settings)
+            ground = modern_style.app_palette(settings)[0]['card']
+        ink, accent = colors["ink"], colors["strong"]
         muted = modern_style.ios_muted(ink, QColor(ink).lightness() > 128)
 
         def icon_label(name: str, text: str) -> QWidget:
@@ -345,11 +351,11 @@ class ReminderForm(QWidget):
         # 날짜: 펼쳐 둔 달력 (고른 날은 강조색 원). 날짜 칸은 숨기고 서로 맞춰 둠
         self.date_label.hide()
         self.date.hide()
-        back = QColor(pal['card'])                       # 카드 바탕(글자색 7%를 얹은 색)을 불투명하게 계산
+        back = QColor(ground)                            # 카드 바탕(글자색 7%를 얹은 색)을 불투명하게 계산
         tint = QColor(ink)
         back = QColor(int(back.red() * 0.93 + tint.red() * 0.07), int(back.green() * 0.93 + tint.green() * 0.07),
                       int(back.blue() * 0.93 + tint.blue() * 0.07)).name()
-        self.calendar = RoundCalendar(accent, "#FFFFFF" if not colors["neo"] else pal['bg'], ink, back)
+        self.calendar = RoundCalendar(accent, colors["on_strong"], ink, back)
         self.calendar.setSelectedDate(self.date.date())
         self.calendar.selectionChanged.connect(lambda: self.date.setDate(self.calendar.selectedDate()))
         self.date.dateChanged.connect(lambda d: self.calendar.setSelectedDate(d) if self.calendar.selectedDate() != d else None)
@@ -680,7 +686,7 @@ def ask_reminder(parent: Any, current: Optional[Dict[str, Any]], title: str = ""
     """
     window = parent.window() if parent is not None else None
     if hasattr(window, "side_panel") and window.isVisible() and not window.side_panel().is_busy():
-        result = window.side_panel().run(ReminderForm(current), _bell("알림 설정"), min_width=350)
+        result = window.side_panel().run(ReminderForm(current, memo_window=window), _bell("알림 설정"), min_width=350)
         return result if result else (False, None)
     overlay = getattr(window, "inline_overlay", None)
     if overlay is not None:

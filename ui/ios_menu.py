@@ -101,3 +101,16 @@ def dress(menu: QMenu, settings: Dict[str, Any]) -> QMenu:
         if act.menu() is not None:
             dress(act.menu(), settings)
     return menu
+
+
+def dress_labels(root: Any, settings: Dict[str, Any]) -> None:
+    """화면에 늘 놓여 있는 글(안내문·버튼) 앞의 이모지를 iOS 디자인에서만 뗍니다. 디자인을 되돌리면 원래 글로 돌아옵니다."""
+    from PyQt6.QtWidgets import QAbstractButton, QLabel
+    ios = modern_style.is_ios(settings)
+    for widget in [*root.findChildren(QLabel), *root.findChildren(QAbstractButton)]:
+        now, full = widget.text(), widget.property("full_text")
+        if full is None or now not in (full, plain(full)):      # 처음 보거나 그사이 글이 바뀐 것
+            full = now
+        if plain(full) != full:
+            widget.setProperty("full_text", full)
+            widget.setText(plain(full) if ios else full)
