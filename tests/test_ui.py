@@ -175,7 +175,10 @@ class ExplorerTest(UiTestCase):
         ex = self.explorer()
         ex.s_in.setText("t1")
         self.assertEqual(ex.table.rowCount(), 3)
-        QTest.qWait(450)
+        for _ in range(60):                                                  # 병렬로 돌면 늦을 수 있어 정한 시간 대신 결과를 기다림
+            if ex.table.rowCount() == 1:
+                break
+            QTest.qWait(50)
         self.assertEqual(ex.table.rowCount(), 1)
 
     def test_hashtag_filter_matches_whole_tag(self) -> None:
