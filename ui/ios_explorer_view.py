@@ -201,7 +201,7 @@ class IosExplorerView(QFrame):
         lay.setSpacing(2)
         ex = self.ex
         self.btn_pin = self._small("", "항상 위에 고정", ex.toggle_explorer_pin, "Strip")
-        self.btn_gear = self._small("", "환경설정", self._gear_menu, "Strip")
+        self.btn_gear = self._small("", "환경설정 (다시 누르면 닫힘)", ex.ui_manager.toggle_settings, "Strip")
         self.btn_theme = self._small("", "다크 모드로", ex.toggle_app_theme, "Strip")
         self.notice = QLabel("")                         # 탐색기의 알림 글(토스트)이 잠깐 나오는 자리
         self.notice.setObjectName("Muted")
@@ -675,16 +675,6 @@ class IosExplorerView(QFrame):
         if isinstance(m, dict):
             self.list.setCurrentItem(item)
             self._memo_menu(m).exec(self.list.viewport().mapToGlobal(pos))
-
-    def _gear_menu(self) -> None:
-        from PyQt6.QtWidgets import QMenu
-        settings = self.ex.ui_manager.sync_manager.settings
-        menu = QMenu(self)
-        menu.setStyleSheet(modern_style.menu_qss(settings))
-        menu.addAction("환경설정…", self.ex.ui_manager.toggle_settings)
-        menu.addAction("미리보기 숨기기" if self.ex.ios_preview_open() else "미리보기 보기", self.ex.toggle_ios_preview)
-        ios_menu.dress(menu, settings)
-        menu.exec(self.btn_gear.mapToGlobal(self.btn_gear.rect().bottomLeft()))
 
     def _more_menu(self) -> None:
         if self.memo:

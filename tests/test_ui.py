@@ -1110,7 +1110,6 @@ class DesignStyleTest(UiTestCase):
         self.assertTrue(ex.ios_view.preview_col.isVisibleTo(ex))
 
     def test_ios_explorer_theme_button_switches_light_and_dark_at_once(self) -> None:
-        from PyQt6.QtWidgets import QMenu
         self.sm.settings.update(ui_style="ios", app_theme="white")
         memo = self.open_window("memo-0000")
         ex = self.explorer()
@@ -1122,10 +1121,25 @@ class DesignStyleTest(UiTestCase):
             self.assertEqual((self.sm.settings["app_theme"], view.btn_theme.toolTip()), (theme, tip))
             self.assertEqual(memo.is_dark_bg(), theme == "dark")                     # 열린 메모도 함께
             self.assertEqual(ex.settings_panel.styleSheet() == light, theme == "white")     # 펼쳐 둔 환경설정도 함께
-        shown = []
-        with mock.patch.object(QMenu, "exec", lambda menu, *a: shown.extend(a.text() for a in menu.actions())):
-            view.btn_gear.click()
-        self.assertEqual(shown, ["환경설정…", "미리보기 숨기기"])                       # 톱니 메뉴에는 이제 없음
+
+    def test_ios_explorer_gear_opens_settings_and_closes_them_again(self) -> None:
+        from PyQt6.QtWidgets import QMenu
+        self.sm.settings["ui_style"] = "ios"
+        ex = self.explorer()
+        gear, width = ex.ios_view.btn_gear, ex.width()
+        with mock.patch.object(QMenu, "exec", lambda *a: self.fail("메뉴 없이 바로 열려야 함")):
+            for _ in range(2):
+                gear.click()
+                self.assertTrue(ex.settings_open() and gear.isVisibleTo(ex))
+                gear.click()
+                self.assertFalse(ex.settings_open())
+                self.assertEqual(ex.width(), width)
+            gear.click()
+            panel = ex.settings_panel
+            panel.spin_relock_min.setValue(panel.spin_relock_min.value() + 1)
+            self.choice_answer = None                                                # 고친 값이 있으면 묻고, 취소하면 그대로 열려 있음
+            gear.click()
+            self.assertTrue(ex.settings_open())
 
     def test_progress_pill_follows_light_and_dark(self) -> None:
         self.sm.settings.update(ui_style="ios", app_theme="white")

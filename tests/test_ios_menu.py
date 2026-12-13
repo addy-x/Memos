@@ -92,7 +92,6 @@ class IosMenusInTheAppTest(UiTestCase):
         ex.apply_theme_style()
         memo = next(m for m in self.sm.load_local_memos() if m["id"] == "memo-0000")
         self.assertGreater(self.check(ex.ios_view._memo_menu(memo)), 15)
-        self.assertTrue(self.opened(ex.ios_view._gear_menu))
         self.assertTrue(self.opened(lambda: ex._show_folder_menu("업무", QPoint(5, 5))))
         self.ui.update_tray_menu()
         self.assertGreater(self.check(self.ui._tray_menu), 8)
