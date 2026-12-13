@@ -320,7 +320,7 @@ class SettingsLayoutTest(support.UiTestCase):
         with mock.patch.object(support.sw.QDesktopServices, "openUrl", staticmethod(lambda url: opened.append(url.toString()))):
             win.btn_sync_guide.click()
         self.assertEqual(len(opened), 1)
-        self.assertTrue(opened[0].startswith("https://github.com/DongkyuSeoOssData/Memos"))
+        self.assertTrue(opened[0].startswith("https://github.com/addy-x/Memos"))
         readme = (pathlib.Path(support.sw.__file__).parent.parent / "README.md").read_text(encoding="utf-8")
         self.assertIn("### 설정 방법", readme)                        # 링크가 가리키는 대목이 README 에 있음
         self.assertTrue(support.sw.SYNC_GUIDE_URL.endswith("#설정-방법"))

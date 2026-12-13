@@ -15,7 +15,7 @@ from ui.settings_theme import ThemeTabMixin
 from ui.settings_shortcuts import ShortcutTabMixin
 
 # 구글 드라이브 동기화를 준비하는 방법 (README 의 '설정 방법')
-SYNC_GUIDE_URL = "https://github.com/DongkyuSeoOssData/Memos#설정-방법"
+SYNC_GUIDE_URL = "https://github.com/addy-x/Memos#설정-방법"
 
 class SettingsWindow(GeneralTabMixin, SyncTabMixin, ThemeTabMixin, ShortcutTabMixin, QWidget):
     """환경설정 화면.

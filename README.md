@@ -1,7 +1,11 @@
-# Memos 3.8.1
+# Memos 3.9.0
 
 화면 위에 띄워 두고 쓰는 Windows용 스티커 메모 앱입니다.
 메모는 내 PC에 파일로 저장되고, 원하면 구글 드라이브로 여러 PC와 폰 사이에 동기화할 수 있습니다.
+
+**[⬇ 최신 버전 내려받기 (Memos.exe)](https://github.com/addy-x/Memos/releases/latest/download/Memos.exe)** · [3.9.0에서 달라진 점](#-390에서-달라진-점) · [모든 버전](https://github.com/addy-x/Memos/releases)
+
+![메모 탐색기: 왼쪽에 폴더와 태그, 오른쪽에 메모 목록과 미리보기](docs/images/explorer.png)
 
 - 일반 메모와 코드 메모(문법 강조·행 번호)
 - 어디서나 통하는 전역 단축키, 메모 탐색기, 빠른 검색
@@ -18,74 +22,42 @@
 
 ## 📑 목차
 
-1. [배포 가이드](#-배포-가이드)
-2. [주요 기능](#-주요-기능)
-3. [단축키](#-단축키)
-4. [암호 메모](#-암호-메모)
-5. [구글 드라이브 동기화](#-구글-드라이브-동기화)
-6. [모바일에서 쓰기](#-모바일에서-쓰기-아이폰아이패드안드로이드)
-7. [환경설정](#-환경설정)
-8. [데이터가 저장되는 곳](#-데이터가-저장되는-곳)
-9. [Claude로 메모 다루기](#-claude로-메모-다루기)
-10. [변경 기록](#-변경-기록)
-11. [개발](#-개발)
-12. [라이선스](#-라이선스)
+1. [시작하기](#-시작하기)
+2. [3.9.0에서 달라진 점](#-390에서-달라진-점)
+3. [화면 둘러보기](#-화면-둘러보기)
+4. [주요 기능](#-주요-기능)
+5. [단축키](#-단축키)
+6. [암호 메모](#-암호-메모)
+7. [구글 드라이브 동기화](#-구글-드라이브-동기화)
+8. [모바일에서 쓰기](#-모바일에서-쓰기-아이폰아이패드안드로이드)
+9. [환경설정](#-환경설정)
+10. [데이터가 저장되는 곳](#-데이터가-저장되는-곳)
+11. [Claude로 메모 다루기](#-claude로-메모-다루기)
+12. [변경 기록](#-변경-기록)
+13. [배포 가이드 (개발자용)](#-배포-가이드)
+14. [개발](#-개발)
+15. [라이선스](#-라이선스)
 
 ---
 
-## 📦 배포 가이드
+## 🚀 시작하기
 
-실행 파일(`Memos.exe`) 하나를 만들어 나눠 주는 방식입니다. 받는 사람은 파이썬을 설치할 필요가 없습니다.
-Windows 전용입니다. (전역 단축키·자동 실행·중복 실행 방지가 Windows 기능을 씁니다)
+Windows 10 이상에서 씁니다. 설치 과정이 없고, 파이썬 같은 다른 프로그램도 필요 없습니다.
 
-### 1. 준비 (처음 한 번)
+1. [Memos.exe를 내려받아](https://github.com/addy-x/Memos/releases/latest/download/Memos.exe) 원하는 폴더에 둡니다.
+2. 실행합니다. "Windows의 PC 보호" 창이 뜨면 `추가 정보` → `실행`을 누릅니다. 서명하지 않은 실행 파일이라 처음 한 번 나오는 안내입니다.
+3. 화면 오른쪽 아래 트레이에 아이콘이 생기고, 사용 안내 메모가 열립니다.
 
-```bash
-pip install -r requirements.txt
-```
+그다음에 해 볼 것:
 
-```bash
-pip install pyinstaller
-```
+- **새 메모:** 트레이 아이콘을 우클릭해 새 메모를 만듭니다. 아이콘을 그냥 누르면 메모 탐색기가 열립니다.
+- **iOS 디자인으로 바꾸기:** 환경설정 → 테마 & 서식 → 디자인 스타일에서 **iOS**를 고릅니다. 처음 켰을 때의 디자인은 Neo입니다.
+- **Windows를 켤 때 자동으로 실행:** 환경설정 → 일반에서 `윈도우 시작 시 자동 실행`을 켭니다.
+- **여러 PC와 폰에서 같이 쓰기:** [구글 드라이브 동기화](#-구글-드라이브-동기화)를 설정합니다. 하지 않아도 이 PC에서는 모두 쓸 수 있습니다.
 
-### 2. 배포 전 점검
+두 번 실행해도 하나만 뜹니다. 이미 실행 중이면 그 앱의 탐색기가 열립니다.
 
-```bash
-python -m unittest discover -s tests
-```
-
-모두 통과하는지 확인합니다. 테스트는 임시 폴더를 쓰므로 실제 메모와 설정을 건드리지 않습니다.
-모바일 쪽(`mobile/Code.gs`, `mobile/Index.html`)은 Node.js가 설치돼 있으면 구글 서비스를 흉내 낸 환경에서 함께 검사하고, 없으면 그 검사만 건너뜁니다.
-이어서 소스로 한 번 실행해 화면을 직접 확인합니다.
-
-```bash
-python main.py
-```
-
-### 3. 실행 파일 만들기
-
-실행 중인 Memos가 있으면 먼저 종료합니다(트레이 아이콘 우클릭 → 종료). 그다음 프로젝트 폴더에서 실행합니다.
-
-```bash
-pyinstaller Memos.spec
-```
-
-- 결과물은 `dist/Memos.exe` 하나입니다. 아이콘 등 필요한 파일이 모두 이 안에 들어 있습니다.
-- `build` 폴더는 만드는 중에 쓰는 임시 폴더라 지워도 됩니다.
-- 소스나 아이콘을 바꿨으면 다시 만들어야 반영됩니다.
-- 만든 `Memos.exe`를 실행해 트레이 아이콘이 뜨고 메모가 열리는지 확인한 뒤 배포합니다.
-- 배포하는 버전은 [Releases](https://github.com/DongkyuSeoOssData/Memos/releases)에 `v버전` 태그로 올리고 `Memos.exe`를 붙여 둡니다. 그 버전의 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)의 해당 절을 그대로 씁니다.
-
-### 4. 나눠 주기와 설치
-
-`Memos.exe`만 전달하면 됩니다. 받는 사람은 원하는 폴더에 두고 실행합니다.
-
-- **처음 실행할 때 Windows 경고:** 서명하지 않은 실행 파일이라 "Windows의 PC 보호" 창이 뜹니다. `추가 정보` → `실행`을 누르면 됩니다. 이 경고는 설치 파일로 만들어도 똑같이 뜨며, 없애려면 코드 서명이나 Microsoft Store 배포가 필요합니다.
-- **실행하면** 시스템 트레이에 아이콘이 생깁니다. 아이콘을 누르면 메모 탐색기가 열리고, 우클릭하면 새 메모·정렬·동기화·환경설정·종료 메뉴가 나옵니다.
-- **Windows를 켤 때 자동으로 실행**하려면 환경설정 → 일반에서 `윈도우 시작 시 자동 실행`을 켭니다.
-- **두 번 실행해도 하나만 뜹니다.** 이미 실행 중이면 그 앱의 탐색기가 열립니다.
-
-### 5. 새 버전으로 바꾸기
+### 새 버전으로 바꾸기
 
 1. 실행 중인 Memos를 종료합니다. (트레이 아이콘 우클릭 → 종료)
 2. `Memos.exe`를 새 파일로 덮어씁니다.
@@ -95,22 +67,59 @@ pyinstaller Memos.spec
 
 `Memos.exe`를 다른 폴더로 옮겼다면, 환경설정의 `윈도우 시작 시 자동 실행`을 껐다가 다시 켜 주세요. 자동 실행은 실행 파일의 위치를 기억하기 때문입니다.
 
-### 6. 동기화·모바일 화면 배포
+---
 
-구글 드라이브 동기화와 폰 화면은 구글 앱스 스크립트에 올려서 씁니다. PC 앱과는 따로 배포합니다.
+## 🆕 3.9.0에서 달라진 점
 
-- 처음 설정: [구글 드라이브 동기화 → 설정 방법](#설정-방법)
-- `mobile/Code.gs`나 `mobile/Index.html`을 고쳤을 때: 스크립트 편집기에 새 내용을 붙여 넣고 **배포 → 배포 관리 → 수정 → 새 버전**으로 다시 배포합니다. 저장만으로는 반영되지 않습니다. "새 배포"를 누르면 주소가 바뀌니 주의하세요.
+- **iOS 디자인:** 아이폰·아이패드 메모 앱을 닮은 둥근 화면입니다. 색이 있는 **iOS**와 검정·흰색만 쓰는 **iOS 흑백** 중에서 고릅니다. 쓰던 디자인은 저절로 바뀌지 않습니다.
+- **새 메모 탐색기(iOS 디자인):** 왼쪽에서 폴더와 태그를 개수와 함께 보고, 찾고, 접을 수 있습니다. 미리보기는 목록 아래에서 열립니다.
+- **마크다운으로 보기:** 메모 제목 줄의 **MD** 버튼을 누르면 본문을 제목·목록·표로 꾸며 보여 줍니다.
+- **색 테마:** 고른 테마의 강조색이 iOS 디자인 전체에 적용되고, 노란 테마 **Notes Yellow**가 생겼습니다.
+- **고친 문제:** 알림을 건 메모를 접으면 정해 둔 너비보다 넓어지던 문제, 접은 메모를 좁게 줄일 수 없던 문제.
 
-### 배포 체크리스트
+폰 화면을 쓰고 있다면 `mobile/Index.html`을 Apps Script에 다시 올려야 폰에도 적용됩니다. ([스크립트를 고쳤을 때](#스크립트를-고쳤을-때-다시-배포)) 자세한 내용은 [CHANGELOG](CHANGELOG.md#-390에서-달라진-점)에 있습니다.
 
-- [ ] README의 버전 번호와 변경 내역을 고쳤는가
-- [ ] 테스트가 모두 통과하는가
-- [ ] `python main.py`로 실행해 화면을 확인했는가
-- [ ] `pyinstaller Memos.spec`으로 새로 만들었는가
-- [ ] 만든 `Memos.exe`를 직접 실행해 봤는가
-- [ ] `mobile` 폴더가 바뀌었다면 구글 앱스 스크립트도 새 버전으로 배포했는가
-- [ ] 관리자 개인키(`*.pem`)가 저장소나 배포 파일에 들어가지 않았는가
+---
+
+## 🖼 화면 둘러보기
+
+화면의 메모는 모두 예시입니다.
+
+### 메모와 접은 메모
+
+메모마다 색을 다르게 하고, 안 볼 때는 제목만 남겨 접어 둡니다. 체크리스트는 몇 개 끝냈는지 제목 줄에 나옵니다.
+
+![체크리스트 메모 두 개와 접어서 쌓아 둔 메모 네 개](docs/images/memos.png)
+
+### 빠른 검색
+
+`Alt+Q`를 누르면 다른 프로그램을 쓰는 중에도 바로 메모를 찾습니다.
+
+![회의를 찾은 빠른 검색 창](docs/images/quick-search.png)
+
+### 알림
+
+메모 옆에 달력이 열립니다. 날짜와 시간을 고르고, 필요하면 반복도 켭니다.
+
+![메모 옆에 열린 알림 설정](docs/images/reminder.png)
+
+### 색 테마
+
+왼쪽은 노란 테마(Notes Yellow), 오른쪽은 다크 테마(Charcoal)입니다.
+
+![노란 테마와 다크 테마의 메모 탐색기](docs/images/themes.png)
+
+### 네 가지 디자인
+
+왼쪽부터 Neo, Modern, iOS, iOS 흑백입니다. 환경설정 → 테마 & 서식에서 바꿉니다.
+
+![같은 메모를 네 가지 디자인으로 본 모습](docs/images/designs.png)
+
+### 폰
+
+[동기화를 설정하면](#-구글-드라이브-동기화) 폰 브라우저에서도 같은 메모를 읽고 씁니다.
+
+<img src="docs/images/phone.png" alt="폰 브라우저에서 본 메모 목록" width="320">
 
 ---
 
@@ -598,7 +607,7 @@ Claude Code와 파이썬이 있는 PC에서 아래 중 하나를 한 번 실행�
 - 또는 PowerShell에 붙여넣기:
 
 ```powershell
-$d=Join-Path $env:USERPROFILE '.claude\skills\memo-app'; New-Item -ItemType Directory -Force -Path (Join-Path $d 'scripts') | Out-Null; $u='https://raw.githubusercontent.com/DongkyuSeoOssData/Memos/main/.claude/skills/memo-app'; Invoke-WebRequest -UseBasicParsing ($u+'/SKILL.md') -OutFile (Join-Path $d 'SKILL.md'); Invoke-WebRequest -UseBasicParsing ($u+'/scripts/memos.py') -OutFile (Join-Path $d 'scripts\memos.py')
+$d=Join-Path $env:USERPROFILE '.claude\skills\memo-app'; New-Item -ItemType Directory -Force -Path (Join-Path $d 'scripts') | Out-Null; $u='https://raw.githubusercontent.com/addy-x/Memos/main/.claude/skills/memo-app'; Invoke-WebRequest -UseBasicParsing ($u+'/SKILL.md') -OutFile (Join-Path $d 'SKILL.md'); Invoke-WebRequest -UseBasicParsing ($u+'/scripts/memos.py') -OutFile (Join-Path $d 'scripts\memos.py')
 ```
 
 이 저장소 폴더에서 Claude Code를 켜면 설치하지 않아도 바로 쓸 수 있습니다. (`.claude/skills/memo-app`)
@@ -632,14 +641,80 @@ python "%USERPROFILE%\.claude\skills\memo-app\scripts\memos.py" list
 
 ## 📜 변경 기록
 
-버전마다 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)에 모아 두었습니다. 버전별 실행 파일(`Memos.exe`)은 [Releases](https://github.com/DongkyuSeoOssData/Memos/releases)에서 내려받습니다.
+버전마다 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)에 모아 두었습니다. 버전별 실행 파일(`Memos.exe`)은 [Releases](https://github.com/addy-x/Memos/releases)에서 내려받습니다.
 
+- [3.9.0에서 달라진 점](CHANGELOG.md#-390에서-달라진-점)
 - [3.8.1에서 달라진 점](CHANGELOG.md#-381에서-달라진-점)
 - [3.8.0에서 달라진 점](CHANGELOG.md#-380에서-달라진-점)
 - [3.7.3에서 달라진 점](CHANGELOG.md#-373에서-달라진-점)
 - [3.7.2에서 달라진 점](CHANGELOG.md#-372에서-달라진-점)
-- [3.7.1에서 달라진 점](CHANGELOG.md#-371에서-달라진-점)
 - [그 이전 버전들과 2.x에서 업그레이드](CHANGELOG.md)
+
+---
+
+## 📦 배포 가이드
+
+실행 파일(`Memos.exe`) 하나를 만들어 나눠 주는 방식입니다. 받는 사람은 파이썬을 설치할 필요가 없습니다.
+Windows 전용입니다. (전역 단축키·자동 실행·중복 실행 방지가 Windows 기능을 씁니다)
+
+### 1. 준비 (처음 한 번)
+
+```bash
+pip install -r requirements.txt
+```
+
+```bash
+pip install pyinstaller
+```
+
+### 2. 배포 전 점검
+
+```bash
+python -m unittest discover -s tests
+```
+
+모두 통과하는지 확인합니다. 테스트는 임시 폴더를 쓰므로 실제 메모와 설정을 건드리지 않습니다.
+모바일 쪽(`mobile/Code.gs`, `mobile/Index.html`)은 Node.js가 설치돼 있으면 구글 서비스를 흉내 낸 환경에서 함께 검사하고, 없으면 그 검사만 건너뜁니다.
+이어서 소스로 한 번 실행해 화면을 직접 확인합니다.
+
+```bash
+python main.py
+```
+
+### 3. 실행 파일 만들기
+
+실행 중인 Memos가 있으면 먼저 종료합니다(트레이 아이콘 우클릭 → 종료). 그다음 프로젝트 폴더에서 실행합니다.
+
+```bash
+pyinstaller Memos.spec
+```
+
+- 결과물은 `dist/Memos.exe` 하나입니다. 아이콘 등 필요한 파일이 모두 이 안에 들어 있습니다.
+- `build` 폴더는 만드는 중에 쓰는 임시 폴더라 지워도 됩니다.
+- 소스나 아이콘을 바꿨으면 다시 만들어야 반영됩니다.
+- 만든 `Memos.exe`를 실행해 트레이 아이콘이 뜨고 메모가 열리는지 확인한 뒤 배포합니다.
+- 배포하는 버전은 [Releases](https://github.com/addy-x/Memos/releases)에 `v버전` 태그로 올리고 `Memos.exe`를 붙여 둡니다. 그 버전의 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)의 해당 절을 그대로 씁니다.
+
+### 4. 나눠 주기
+
+`Memos.exe`만 전달하면 됩니다. 받는 사람은 [시작하기](#-시작하기)대로 설치합니다.
+
+### 5. 동기화·모바일 화면 배포
+
+구글 드라이브 동기화와 폰 화면은 구글 앱스 스크립트에 올려서 씁니다. PC 앱과는 따로 배포합니다.
+
+- 처음 설정: [구글 드라이브 동기화 → 설정 방법](#설정-방법)
+- `mobile/Code.gs`나 `mobile/Index.html`을 고쳤을 때: 스크립트 편집기에 새 내용을 붙여 넣고 **배포 → 배포 관리 → 수정 → 새 버전**으로 다시 배포합니다. 저장만으로는 반영되지 않습니다. "새 배포"를 누르면 주소가 바뀌니 주의하세요.
+
+### 배포 체크리스트
+
+- [ ] README의 버전 번호와 변경 내역을 고쳤는가
+- [ ] 테스트가 모두 통과하는가
+- [ ] `python main.py`로 실행해 화면을 확인했는가
+- [ ] `pyinstaller Memos.spec`으로 새로 만들었는가
+- [ ] 만든 `Memos.exe`를 직접 실행해 봤는가
+- [ ] `mobile` 폴더가 바뀌었다면 구글 앱스 스크립트도 새 버전으로 배포했는가
+- [ ] 관리자 개인키(`*.pem`)가 저장소나 배포 파일에 들어가지 않았는가
 
 ---
 
@@ -745,6 +820,7 @@ python "%USERPROFILE%\.claude\skills\memo-app\scripts\memos.py" list
  ┃ ┣ 📜 mobile_dev_server.py   # 모바일 화면을 PC에서 시험하는 서버
  ┃ ┗ 📜 install_memo_skill.bat # Claude 스킬(memo-app)을 이 PC에 설치
  ┣ 📂 .claude/skills/memo-app   # Claude 스킬: 메모 읽고 쓰기 (SKILL.md, scripts/memos.py)
+ ┣ 📂 docs/images              # README에 쓰는 화면 그림 (예시 메모)
  ┣ 📂 tests                    # 자동 테스트 (주제별 파일: test_reminders, test_checklist, test_history, test_settings …)
  ┃ ┣ 📜 support.py             # UI 테스트의 공용 준비 (임시 폴더, 대화상자·자동 실행·전역 단축키 대역)
  ┃ ┣ 📜 code_gs_check.js       # Code.gs 를 가짜 드라이브 위에서 돌려 보는 검사 (node)
