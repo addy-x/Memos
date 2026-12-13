@@ -103,7 +103,11 @@
   .item-top { display: flex; align-items: center; gap: 6px; }
   .item-title { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge { font-size: 11px; font-weight: 700; padding: 1px 5px; border: 1px solid var(--line); color: var(--muted); flex: none; }
-  .badge.star { color: var(--star); border-color: transparent; font-size: 15px; padding: 0; }
+  .ico { display: inline-flex; vertical-align: -2px; flex: none; }
+  .ico svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .ico.star { color: var(--star); }
+  .ico.star svg { width: 16px; height: 16px; fill: currentColor; }
+  .ico.bell { color: var(--muted); }
   .item-snippet { font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
   .item-date { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
   .empty { text-align: center; color: var(--muted); padding: 48px 20px; font-size: 14px; }
@@ -209,7 +213,7 @@
       <button class="chip on" data-filter="all">전체</button>
       <button class="chip" data-filter="general">일반</button>
       <button class="chip" data-filter="code">코드</button>
-      <button class="chip" data-filter="fav">★</button>
+      <button class="chip" data-filter="fav" aria-label="즐겨찾기"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></span></button>
       <select id="tag" class="field" aria-label="해시태그"></select>
     </div>
   </div>
@@ -339,6 +343,19 @@ function el(tag, props, children) {
   const node = document.createElement(tag);
   Object.assign(node, props || {});
   for (const child of children || []) node.appendChild(child);
+  return node;
+}
+
+// 글자 사이에 넣는 작은 선 아이콘. (이모지는 폰마다 모양과 색이 달라 쓰지 않음)
+const ICONS = {
+  star: '<path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>',
+  folder: '<path d="M3 6h7l2 2h9v11H3z"/>',
+};
+
+function icon(name, label) {
+  const node = el("span", {className: "ico " + name, title: label || ""});
+  node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + "</svg>";      // 위 표의 고정된 그림만 넣음
   return node;
 }
 
@@ -799,8 +816,8 @@ function renderList() {
     const stripe = el("div", {className: "stripe"});
     stripe.style.background = safeColor(r.memo.bg_color);
     const top = el("div", {className: "item-top"}, [el("div", {className: "item-title", textContent: r.title || "(제목 없음)"})]);
-    if (r.memo.is_favorite) top.appendChild(el("span", {className: "badge star", textContent: "★"}));
-    if (reminderText(r.memo.reminder)) top.appendChild(el("span", {className: "badge", textContent: "⏰"}));
+    if (r.memo.is_favorite) top.appendChild(icon("star", "즐겨찾기"));
+    if (reminderText(r.memo.reminder)) top.appendChild(icon("bell", "알림"));
     if (r.locked) top.appendChild(el("span", {className: "badge", textContent: "암호"}));
     if (r.memo.is_code_memo) top.appendChild(el("span", {className: "badge", textContent: "코드"}));
     const snippet = r.locked ? "암호 메모입니다" : r.text.replace(/\s+/g, " ").trim().slice(0, 120);
@@ -1208,8 +1225,19 @@ function refreshEditBar() {
   const kind = (editing.memo.is_code_memo ? "코드 메모" : "일반 메모") + (editing.lockCtx ? " · 암호 메모(열림)" : "");
   const folder = normFolder(editing.memo.folder);
   const alarm = reminderText(editing.memo.reminder);
-  $("meta").textContent = (folder ? "📁 " + folder + " · " : "") + kind + (editing.memo.updated_at ? " · " + shortDate(editing.memo.updated_at) : "")
-    + (alarm ? " · ⏰ " + alarm + " (PC에서 울림)" : "");
+  const meta = $("meta");
+  const words = (text) => meta.appendChild(el("span", {textContent: text}));
+  meta.textContent = "";
+  if (folder) {
+    meta.appendChild(icon("folder", "폴더"));
+    words(" " + folder + " · ");
+  }
+  words(kind + (editing.memo.updated_at ? " · " + shortDate(editing.memo.updated_at) : ""));
+  if (alarm) {
+    words(" · ");
+    meta.appendChild(icon("bell", "알림"));
+    words(" " + alarm + " (PC에서 울림)");
+  }
 }
 
 function markDirty(textEdited) {
