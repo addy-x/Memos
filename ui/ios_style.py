@@ -42,10 +42,10 @@ def apply_memo(w: Any) -> None:
 
 
 def _glass_capsule(w: Any, ink: str, dark: bool) -> None:
-    """서식 캡슐: 메모 바탕이 비치는 반투명 유리 알약 + 밝은 테두리 + 그림자(그림자는 memo_apply)."""
+    """서식 캡슐: 뒤로 지나가는 글이 옅게 비치는 유리 알약 (버튼이 글과 섞이지 않을 만큼만) + 밝은 테두리 + 그림자(그림자는 memo_apply)."""
     from ui import glass as glass_fx
     if glass_fx.transparency_enabled():
-        glass = "rgba(44, 44, 46, 0.62)" if dark else "rgba(255, 255, 255, 0.58)"
+        glass = "rgba(44, 44, 46, 0.92)" if dark else "rgba(255, 255, 255, 0.90)"
     else:                                   # Windows '투명 효과' 끔 → 불투명 (애플 지침: 투명도 줄이기에는 불투명 대체)
         glass = "#2C2C2E" if dark else "#F7F7F7"
     edge = "rgba(255, 255, 255, 0.10)" if dark else "rgba(255, 255, 255, 0.85)"

@@ -102,6 +102,59 @@ class MemoTextEdit(QTextEdit):
         self.textChanged.connect(self.update_line_number_area)
         self.check_marks = CheckMarks(self, self._check_colors, on_edit=lambda: self.memo_window._mark_edited())
 
+    # ── 본문 위에 떠 있는 서식 캡슐 (iOS 디자인) ─────────────────────────────
+    _bottom_room = 0
+
+    def set_bottom_room(self, room: int) -> None:
+        """글 끝에 빈 자리를 둡니다. 끝까지 내리면 마지막 줄이 캡슐 위로 올라옵니다. (저장되는 내용에는 들어가지 않음)"""
+        self._bottom_room = room
+        document = self.document()
+        frame = document.rootFrame()
+        shape = frame.frameFormat()
+        want = document.documentMargin() + room
+        if shape.bottomMargin() == want:
+            return
+        modified = document.isModified()
+        document.setUndoRedoEnabled(False)               # 빈 자리를 바꾼 것이 실행 취소에 끼지 않게
+        shape.setBottomMargin(want)
+        frame.setFrameFormat(shape)
+        document.setUndoRedoEnabled(True)
+        document.setModified(modified)
+
+    def setHtml(self, text: str) -> None:
+        super().setHtml(text)
+        self.set_bottom_room(self._bottom_room)          # 본문을 통째로 바꾸면 글틀도 새로 만들어짐
+
+    def setPlainText(self, text: str) -> None:
+        super().setPlainText(text)
+        self.set_bottom_room(self._bottom_room)
+
+    def toHtml(self) -> str:
+        """저장·비교에 쓰는 본문. 글 끝의 빈 자리는 화면용이라 빼고 만듭니다. (두면 본문이 표에 싸여 저장됨)"""
+        if not self._bottom_room:
+            return super().toHtml()
+        copy = self.document().clone()
+        copy.setDocumentMargin(self.document().documentMargin())      # 복사본은 여백을 물려받지 않음. 네 변이 모두 본래 값이 됨
+        return copy.toHtml()
+
+    def event(self, e: Any) -> bool:
+        if e.type() not in (QEvent.Type.KeyPress, QEvent.Type.InputMethod):
+            return super().event(e)
+        before = (self.textCursor().position(), self.document().revision())
+        done = super().event(e)
+        if before != (self.textCursor().position(), self.document().revision()):
+            self._keep_caret_clear()
+        return done
+
+    def _keep_caret_clear(self) -> None:
+        """글을 치거나 커서를 옮긴 줄이 캡슐 뒤에 있으면 캡슐 위로 올립니다. (마우스로 누를 때는 글이 움직이지 않게 둠)"""
+        cover = self.memo_window.format_bar_cover()
+        if cover:
+            hidden = self.cursorRect().bottom() - (self.viewport().height() - cover)
+            if hidden > 0:
+                bar = self.verticalScrollBar()
+                bar.setValue(bar.value() + hidden)
+
     # ── 체크리스트 (줄 앞의 ☐ / ☑). 그리기와 조작은 CheckMarks 가 맡습니다. ─────────────
     def _check_colors(self) -> dict:
         """체크 상자에 쓸 색. 메모 바탕 밝기와 디자인 스타일을 따릅니다. (색은 modern_style 이 정함)"""

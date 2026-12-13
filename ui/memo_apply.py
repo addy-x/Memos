@@ -136,7 +136,7 @@ class MemoApplyMixin:
         return "&nbsp;·&nbsp;".join(parts)
 
     def _shape_format_bar(self, ios: bool) -> None:
-        """iOS: 서식 줄을 가운데 떠 있는 작은 캡슐로(버튼 몇 개만). 그 밖에는 원래 줄."""
+        """iOS: 서식 줄을 본문 위에 떠 있는 작은 캡슐로(버튼 몇 개만. 띄우기는 format_float). 그 밖에는 원래 줄."""
         rolled = self._is_rolled_up
         for name in self.IOS_HIDDEN_FORMAT:
             if name == "btn_reminder":
@@ -177,12 +177,8 @@ class MemoApplyMixin:
             aa.setText("Aa ▾" if not self.sub_fmt_widget.isVisible() else "Aa ▴")
             self.lbl_alarm.setPixmap(QPixmap())
             self.lbl_alarm.setText("⏰")
-        layout = self.content_container.layout()
-        # 그림자는 담긴 칸 밖으로 못 나가 아래쪽이 잘려 보이므로, iOS 에서는 캡슐 아래에 그림자 자리를 둠
-        layout.setContentsMargins(0, 0, 0, 14 if ios and not rolled else 0)
         if ios:
             self.fmt_widget.setFixedWidth(self.fmt_widget.sizeHint().width())
-            layout.setAlignment(self.fmt_widget, Qt.AlignmentFlag.AlignHCenter)
             if self.fmt_widget.graphicsEffect() is None:
                 from PyQt6.QtWidgets import QGraphicsDropShadowEffect
                 shadow = QGraphicsDropShadowEffect(self.fmt_widget)
@@ -193,8 +189,8 @@ class MemoApplyMixin:
         else:
             self.fmt_widget.setMinimumWidth(0)
             self.fmt_widget.setMaximumWidth(16777215)
-            layout.setAlignment(self.fmt_widget, Qt.AlignmentFlag(0))
             self.fmt_widget.setGraphicsEffect(None)
+        self._float_format_bar(ios)
 
     def _capsule_marks(self, capsule: bool) -> None:
         """iOS 접은 메모: 왼쪽에 메모 색의 얇은 세로 띠, 크기 조절은 손잡이 대신 오른쪽 가장자리."""

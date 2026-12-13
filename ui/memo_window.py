@@ -8,6 +8,7 @@ from ui.dialogs import pick_history
 from ui.side_panel import SidePanel
 from ui.memo_lock import MemoLockMixin
 from ui.memo_format import MemoFormatMixin
+from ui.format_float import FormatFloatMixin
 from typing import Dict, Any, Optional
 from PyQt6.QtWidgets import QWidget, QLabel
 from PyQt6.QtCore import Qt, QPoint, QTimer, QEvent
@@ -24,7 +25,7 @@ from ui.memo_code import MemoCodeMixin
 from ui.memo_markdown import MemoMarkdownMixin
 
 
-class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, MemoMarkdownMixin, MemoRollupMixin, MemoSavingMixin, MemoFindMixin, MemoMenuMixin, MemoLockMixin, MemoFormatMixin, QWidget):
+class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, MemoMarkdownMixin, MemoRollupMixin, MemoSavingMixin, MemoFindMixin, MemoMenuMixin, MemoLockMixin, MemoFormatMixin, FormatFloatMixin, QWidget):
     """
     개별 메모장 창 클래스:
     - 옵션 2: 애플 모던 사이버/네온 핀 뱃지 (📍 / 📌)
@@ -323,6 +324,9 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
                 elif event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton:
                     self.mouseReleaseEvent(event)
                     return True
+
+        if self._watch_format_bar(obj, event):
+            return True
 
         if hasattr(self, 'md_view') and obj == self.text_edit and event.type() == QEvent.Type.Resize:
             self._place_markdown_view()
