@@ -19,7 +19,7 @@
 """
 import datetime
 from collections import Counter
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QColor, QIcon, QTextBlockFormat, QTextCursor
@@ -35,6 +35,7 @@ from utils.text_utils import clean_plain_text, extract_hashtags
 WEEKDAYS = "월화수목금토일"
 MEMO_ROLE = Qt.ItemDataRole.UserRole
 KIND_ROLE = Qt.ItemDataRole.UserRole + 1
+FOLD_ROLE = Qt.ItemDataRole.UserRole + 2     # 하위 폴더를 접고 펼칠 수 있는 줄
 
 
 def _clock(at: datetime.datetime) -> str:
@@ -98,6 +99,40 @@ def first_lines(m: Dict[str, Any]) -> str:
     if lines and lines[0] == title:
         lines = lines[1:]
     return " · ".join(lines[:4]) or "추가 텍스트 없음"
+
+
+class _Nav(QListWidget):
+    """왼쪽 목록. 하위 폴더가 있는 줄의 오른쪽 끝 ⌄ 를 누르면 고르지 않고 접거나 펼치기만 합니다."""
+
+    FOLD_W = 34                   # ⌄ 를 누를 수 있는 너비
+
+    def __init__(self, toggle: Callable[[str], None]) -> None:
+        super().__init__()
+        self._toggle = toggle
+        self._folding = False
+
+    def mousePressEvent(self, event: Any) -> None:
+        at = event.position().toPoint()
+        item = self.itemAt(at)
+        self._folding = bool(event.button() == Qt.MouseButton.LeftButton and item and item.data(FOLD_ROLE)
+                             and at.x() >= self.viewport().width() - self.FOLD_W)
+        if self._folding:
+            self._toggle(item.data(MEMO_ROLE)[len("folder:"):])
+        else:
+            super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event: Any) -> None:
+        self.mousePressEvent(event)                                  # 빠르게 두 번 눌러도 접었다 펼치기
+
+    def mouseMoveEvent(self, event: Any) -> None:
+        if not self._folding:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: Any) -> None:
+        if self._folding:
+            self._folding = False
+        else:
+            super().mouseReleaseEvent(event)
 
 
 class _Row(QWidget):
@@ -305,7 +340,7 @@ class IosExplorerView(QFrame):
         self.nav_search.textChanged.connect(lambda: self._refill_nav())
         self.nav_search.returnPressed.connect(self._pick_first_found)
         lay.addWidget(self.nav_search)
-        self.nav = QListWidget()
+        self.nav = _Nav(self._toggle_folder)
         self.nav.setObjectName("IosNav")
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.nav.itemClicked.connect(self._on_nav)
@@ -470,9 +505,15 @@ class IosExplorerView(QFrame):
         settings = ex.ui_manager.sync_manager.settings
         tint = ink if modern_style.app_colors(settings)["neo"] else modern_style.app_colors(settings)['accent_icon']
 
-        def add(text: str, count: Any, key: str, indent: int = 0, icon: str = "") -> None:
+        muted = modern_style.ios_muted(ink, modern_style.app_palette(settings)[1])
+        parents = {path.rsplit(folders.SEP, 1)[0] for path in names if folders.SEP in path}      # 하위 폴더가 있는 폴더
+        nested = bool(parents)
+
+        def add(text: str, count: Any, key: str, indent: int = 0, icon: str = "", fold: Optional[bool] = None) -> None:
+            """한 줄. fold: 하위 폴더가 접혀 있으면 True, 펼쳐져 있으면 False, 없으면 None."""
             item = QListWidgetItem()
             item.setData(MEMO_ROLE, key)
+            item.setData(FOLD_ROLE, fold is not None)
             row = QWidget()
             row.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             row_l = QHBoxLayout(row)
@@ -490,6 +531,12 @@ class IosExplorerView(QFrame):
                 num = QLabel(str(count))
                 num.setStyleSheet(f"color: {modern_style.ios_muted(ink, modern_style.app_palette(self.ex.ui_manager.sync_manager.settings)[1], faint=True)}; font-size: 9.5pt;")
                 row_l.addWidget(num)
+            if nested:                                               # ⌄ 자리는 모든 줄에 두어 개수가 한 줄로 맞게
+                mark = QLabel()
+                mark.setFixedWidth(14)
+                if fold is not None:
+                    mark.setPixmap(ios_icons.pixmap("chev_right" if fold else "down", muted, 14))
+                row_l.addWidget(mark)
             item.setSizeHint(QSize(0, 34))
             self.nav.addItem(item)
             self.nav.setItemWidget(item, row)
@@ -498,7 +545,6 @@ class IosExplorerView(QFrame):
 
         wanted = self.nav_search.text().strip().casefold()   # 찾는 글자. '#' 으로 시작하면 태그에서만 찾음
         folded = [] if wanted else self._folded()            # 찾는 동안에는 접어 둔 것도 펼쳐 보임
-        muted = modern_style.ios_muted(ink, modern_style.app_palette(settings)[1])
 
         def section(text: str, count: int) -> bool:
             """누르면 접히고 펼쳐지는 묶음 제목. 펼쳐져 있으면 True. (접으면 몇 개인지 보여 줌)"""
@@ -545,8 +591,12 @@ class IosExplorerView(QFrame):
         add("즐겨찾기", sum(1 for m in everything if m.get('is_favorite')), "fav", icon="star")
         add("알림 예정", sum(1 for m in everything if reminders.normalize(m.get('reminder'))), "reminder", icon="bell")
         if section("폴더", len(names)):
+            closed = self._closed_folders()
             for path in names:
-                add(folders.leaf(path), counts.get(path, 0), "folder:" + path, indent=folders.depth(path), icon="folder")
+                if any(path != up and folders.contains(up, path) for up in closed):
+                    continue
+                add(folders.leaf(path), counts.get(path, 0), "folder:" + path, indent=folders.depth(path), icon="folder",
+                    fold=path in closed if path in parents else None)
             add("미분류", counts.get(folders.UNFILED, sum(1 for m in everything if not folders.folder_of(m))),
                 "folder:" + folders.UNFILED, icon="folder")
             add("새 폴더…", "", "new", icon="plus")
@@ -573,6 +623,26 @@ class IosExplorerView(QFrame):
         sm = self.ex.ui_manager.sync_manager
         sm.save_settings({'ios_nav_folded': [n for n in folded if n != name] if name in folded else folded + [name]})
         self._refill_nav()
+
+    def _closed_folders(self) -> List[str]:
+        """하위 폴더를 접어 둔 폴더들. 지금 고른 폴더가 그 안에 있으면 보이도록 펼친 것으로 칩니다. (PC마다 기억)"""
+        saved = self.ex.ui_manager.sync_manager.settings.get('ios_folders_folded')
+        current = self.ex.current_folder
+        return [f for f in saved if isinstance(f, str) and f and not (f != current and folders.contains(f, current))] \
+            if isinstance(saved, list) else []
+
+    def _toggle_folder(self, path: str) -> None:
+        """폴더의 하위 폴더를 접거나 펼칩니다. 고른 폴더가 접혀 들어가면 접은 폴더를 대신 고릅니다."""
+        sm = self.ex.ui_manager.sync_manager
+        closing = path not in self._closed_folders()
+        saved = sm.settings.get('ios_folders_folded')
+        others = [f for f in saved if f != path] if isinstance(saved, list) else []
+        sm.save_settings({'ios_folders_folded': others + [path] if closing else others})
+        current = self.ex.current_folder
+        if closing and current != path and folders.contains(path, current):
+            self.ex.select_folder(path)
+        else:
+            self._refill_nav()
 
     def _refill_nav(self) -> None:
         self._fill_nav(self.ex.ui_manager.sync_manager.load_local_memos())

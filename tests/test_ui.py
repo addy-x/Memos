@@ -1268,6 +1268,48 @@ class DesignStyleTest(UiTestCase):
         press("fold:태그")
         self.assertEqual(keys(), full)
 
+    def test_ios_sidebar_subfolders_fold_with_the_arrow(self) -> None:
+        self.sm.settings.update(ui_style="ios", folders=["업무/회의록/주간", "업무/자료", "개인"])
+        ex = self.explorer()
+        ex.resize(880, 800)
+        ex.show()
+        _app.processEvents()
+        view = ex.ios_view
+
+        def shown() -> list:
+            keys = [view.nav.item(i).data(Qt.ItemDataRole.UserRole) for i in range(view.nav.count())]
+            return [k[len("folder:"):] for k in keys if k.startswith("folder:") and k != "folder:/unfiled"]
+
+        def click(path: str, arrow: bool) -> None:
+            item = next(view.nav.item(i) for i in range(view.nav.count())
+                        if view.nav.item(i).data(Qt.ItemDataRole.UserRole) == "folder:" + path)
+            spot = view.nav.visualItemRect(item)
+            QTest.mouseClick(view.nav.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                             QPoint(spot.right() - 12 if arrow else spot.left() + 60, spot.center().y()))
+            _app.processEvents()
+
+        full = ["업무", "업무/회의록", "업무/회의록/주간", "업무/자료", "개인"]
+        self.assertEqual(shown(), full)
+        click("업무/회의록", arrow=True)
+        self.assertEqual((shown(), ex.current_folder), (["업무", "업무/회의록", "업무/자료", "개인"], ""))      # 고르지 않고 접기만
+        click("업무", arrow=True)
+        self.assertEqual(shown(), ["업무", "개인"])
+        click("업무", arrow=True)
+        self.assertEqual(shown(), ["업무", "업무/회의록", "업무/자료", "개인"])                                # 안쪽 폴더는 접어 둔 채
+        click("개인", arrow=True)
+        self.assertEqual(ex.current_folder, "개인")                                                          # 하위 폴더가 없으면 그냥 고르기
+        click("업무/자료", arrow=False)
+        self.assertEqual(ex.current_folder, "업무/자료")
+        click("업무", arrow=True)
+        self.assertEqual((shown(), ex.current_folder), (["업무", "개인"], "업무"))                            # 고른 폴더가 접히면 상위 폴더로
+        ex.close()
+        self.ui.explorer_window = None
+        ex = self.explorer()                                                                                # 다시 열어도 접힌 채
+        view = ex.ios_view
+        self.assertEqual(shown(), ["업무", "개인"])
+        ex.select_folder("업무/회의록/주간")
+        self.assertEqual(shown(), full)                                                                      # 고른 폴더는 늘 보임
+
     def test_ios_sidebar_search_finds_folders_and_tags(self) -> None:
         self.sm.settings.update(ui_style="ios", folders=["업무/회의록", "개인"], ios_nav_folded=["폴더", "태그"])
         self.sm.save_memo_locally({"id": "memo-tags", "title": "g", "folder": "개인", "content": "#회의 #여행"})
