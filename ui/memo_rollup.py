@@ -77,9 +77,13 @@ class MemoRollupMixin:
         try:
             if rolled:
                 self.content_container.hide()      # 내용을 먼저 숨겨야 창을 제목 줄 높이까지 줄일 수 있습니다.
+                # 제목 줄에서 숨길 것(버튼, '폴더 · 시각 · 알림')도 먼저 숨깁니다. 보이는 채로 줄이면 그 폭보다
+                # 좁아지지 못하고, 그 너비가 접은 너비로 기억됩니다. (알림을 걸면 글자가 길어져 특히 넓어짐)
+                self._match_title_row(rolled)
             self.window_layout.setContentsMargins(0, 0, 0, 0)
             self.setMinimumSize(0, 0) if rolled else self.setMinimumSize(200, 150)
             self.setMaximumSize(16777215, 16777215)
+            self._settle_layout()
             self.setGeometry(x, y, w, h)
             if rolled:
                 self.setMinimumHeight(h)
@@ -90,12 +94,21 @@ class MemoRollupMixin:
                 self._restore_normal_ui()
             if self.width() != w or (not rolled and self.height() != h):
                 self.setGeometry(x, y, w, h)       # 내용을 다시 보이는 동안 크기가 달라졌으면 바로잡음
+            self._match_title_row(rolled)
+            self._settle_layout()                      # 본문 영역이 제자리를 잡은 뒤에 가림막(잠긴 메모의 암호 칸)을 맞춤
+            if rolled and self.width() != w:
+                self.setGeometry(x, y, w, h)
         finally:
             self._applying_geometry = False
         self.remember_geometry()
-        # 제목 줄 버튼은 아래에서 배치를 다시 계산하기 전에 접힘 상태에 맞춰 둡니다.
-        # 숨길 버튼(최대화 등)이 보이는 채로 계산하면 그 폭이 창의 최소 폭으로 굳어
-        # 접은 메모를 그보다 좁게 줄일 수 없게 됩니다.
+        if rolled:
+            self.memo_data['rolled_width'] = w         # 표시가 늘어 잠깐 넓어졌더라도 사용자가 정한 너비를 잊지 않음
+        if hasattr(self, 'lock_overlay'):
+            self.lock_overlay.refresh()
+            QTimer.singleShot(0, self.lock_overlay.refresh)
+
+    def _match_title_row(self, rolled: bool) -> None:
+        """제목 줄의 버튼과 표시를 접힘/펼침에 맞춰 보이거나 숨깁니다."""
         self.btn_min.setToolTip("펼치기 (Ctrl+M)" if rolled else "접기 (Ctrl+M)")
         self.btn_max.setVisible(not rolled and not self.is_ios_look())
         self.btn_md.setVisible(not rolled and self.can_show_markdown())
@@ -105,14 +118,13 @@ class MemoRollupMixin:
         if hasattr(self, 'btn_reminder'):
             self.refresh_reminder_badge()
         if hasattr(self, 'btn_more'):
-            self.apply_style_chrome()          # iOS: 접으면 캡슐, 펴면 원래 버튼
-        # 본문 영역이 제자리를 잡은 뒤에 가림막(잠긴 메모의 암호 칸)을 그 위에 맞춥니다.
+            self.apply_style_chrome()          # iOS: 접으면 얇은 막대, 펴면 원래 버튼
+
+    def _settle_layout(self) -> None:
+        """보이고 숨긴 것을 배치에 바로 반영합니다. (안 하면 창의 최소 폭이 예전 값으로 남음)"""
         for holder in (self.bg, self):
             if holder.layout():
                 holder.layout().activate()
-        if hasattr(self, 'lock_overlay'):
-            self.lock_overlay.refresh()
-            QTimer.singleShot(0, self.lock_overlay.refresh)
 
     def _box(self) -> tuple:
         return self.x(), self.y(), self.width(), self.height()

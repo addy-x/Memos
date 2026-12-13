@@ -219,5 +219,27 @@ class MemoMonitorTest(support.UiTestCase):
             self.assertEqual((w.x(), w.y(), w.width(), w.height()), (2000, 200, 400, 300))
 
 
+
+class RolledWidthWithReminderTest(support.UiTestCase):
+    def test_folding_a_memo_with_a_reminder_keeps_the_width_set_by_hand(self) -> None:
+        for n, style in enumerate(("ios", "ios_mono", "modern")):
+            self.sm.settings.update(ui_style=style, default_rolled_height=36)
+            w = self.open_window(f"memo-000{n}")
+            w.apply_look()
+            w.setGeometry(100, 100, 640, 400)
+            w.toggle_rollup()
+            support.app.processEvents()
+            w.resize(171, w.height())                                # 사용자가 정한 접은 너비
+            self.ui.change_reminder(f"memo-000{n}", {"at": "2099-03-05T10:00:00", "repeat": "daily"})
+            for _ in range(3):
+                w.toggle_rollup()
+                support.app.processEvents()
+                self.assertEqual((w.width(), w.memo_data["rolled_width"]), (640, 171), style)
+                w.toggle_rollup()
+                support.app.processEvents()
+                self.assertEqual((w.width(), w.memo_data["rolled_width"]), (171, 171), style)
+                self.assertEqual(self.disk(f"memo-000{n}")["rolled_width"], 171)
+
+
 if __name__ == "__main__":
     unittest.main()
