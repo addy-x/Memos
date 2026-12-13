@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core import reminders
-from ui import live_settings, modern_style
+from ui import ios_menu, live_settings, modern_style
 from ui.themed_dialog import ThemedDialog
 
 
@@ -622,13 +622,13 @@ class ReminderForm(QWidget):
         try:
             reminder = self.chosen()
         except ValueError as e:
-            self.preview.setText(f"⚠ {e}")
+            self.preview.setText(ios_menu.tidy(f"⚠ {e}"))
             self.ok_button.setEnabled(False)
             return
         self.ok_button.setEnabled(True)
         if key == "none":
             late = reminders.due_at(reminder) <= datetime.now()
-            self.preview.setText("⚠ 이미 지난 시각입니다. 저장하면 바로 울립니다." if late else "알림: " + reminders.describe(reminder))
+            self.preview.setText(ios_menu.tidy("⚠ 이미 지난 시각입니다. 저장하면 바로 울립니다.") if late else "알림: " + reminders.describe(reminder))
             return
         times = [reminders.describe({"at": moment.isoformat(), "repeat": "none"}) for moment in reminders.upcoming(reminder, 3)]
         self.preview.setText(f"<b>{reminders.repeat_text(reminder)}</b><br>다음 알림: " + "<br>→ ".join(times))

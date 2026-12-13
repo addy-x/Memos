@@ -380,6 +380,7 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         self.toast.show()
         if self.ios_view is not None:                    # iOS 디자인에서는 창 맨 위 줄에
             self.ios_view.notice.setText(ios_menu.plain(m))
+            self.ios_view.notice.setStyleSheet(f"color: {modern_style.DANGER};" if warn else "")
         self._toast_timer.start(3500)
 
     def hide_toast(self) -> None:

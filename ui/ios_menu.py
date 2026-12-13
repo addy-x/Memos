@@ -11,10 +11,10 @@ from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QColor, QIcon
 from PyQt6.QtWidgets import QMenu, QWidgetAction
 
-from ui import ios_icons, modern_style
+from ui import ios_icons, live_settings, modern_style
 
 # 글자 앞에 붙는 이모지·기호. 본문에 저장되는 체크 상자(☐ ☑)는 건드리지 않습니다.
-_LEAD = re.compile("^(?:[\U0001F300-\U0001FAFF\u23F0\u26A0\u2728\u274C\u2713\u2716\uFE0F\uFF0B]+ *)+")
+_LEAD = re.compile("^(?:[\U0001F300-\U0001FAFF\u23F0\u26A0\u2728\u274C\u2713\u2716\u2600\u2744\u25FB\u25FC\uFE0F\uFF0B]+ *)+")
 
 # (메뉴 글자에 들어 있는 말, 아이콘). 위에서부터 처음 맞는 것을 씁니다.
 RULES: Tuple[Tuple[str, str], ...] = (
@@ -43,6 +43,11 @@ def plain(text: str) -> str:
 def clean(text: str, settings: Dict[str, Any]) -> str:
     """iOS 디자인이면 plain(text), 아니면 그대로. (토스트·안내 글에 씀)"""
     return plain(text) if modern_style.is_ios(settings) else text
+
+
+def tidy(text: str) -> str:
+    """clean 과 같되, 설정을 따로 받지 않는 화면 부품용. (지금 앱의 디자인을 따름)"""
+    return clean(text, live_settings.current())
 
 
 def icon_name(text: str) -> Optional[str]:

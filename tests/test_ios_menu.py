@@ -1,11 +1,12 @@
 """iOS 디자인 메뉴의 아이콘 입히기(ui/ios_menu.py)와 새 선 아이콘."""
+import re
 import unittest
 
 from support import UiTestCase
 from unittest import mock
 
 from PyQt6.QtCore import QPoint
-from PyQt6.QtWidgets import QMenu, QWidgetAction
+from PyQt6.QtWidgets import QComboBox, QListWidget, QMenu, QTextEdit, QWidget, QWidgetAction
 
 from ui import ios_icons, ios_menu
 
@@ -97,6 +98,55 @@ class IosMenusInTheAppTest(UiTestCase):
         self.assertGreater(self.check(self.ui._tray_menu), 8)
         self.ui.toggle_all()
         self.check(self.ui._tray_menu)
+
+
+# 화면에 보이면 안 되는 이모지·기호. (체크 상자 ☐ ☑ 와 글자 화살표는 뺌)
+EMOJI = re.compile("[\U0001F300-\U0001FAFF\u23F0\u26A0\u2728\u274C\u2713\u2715\u2716\u2600\u2605\u2744\u25FB\u25FC\u25BE\uFF0B]")
+
+
+class IosScreensHaveNoEmojiTest(UiTestCase):
+    def check(self, root) -> None:
+        for widget in [root, *root.findChildren(QWidget)]:
+            if not widget.isVisibleTo(root):
+                continue
+            texts = [widget.text()] if hasattr(widget, "text") and callable(widget.text) else []
+            if isinstance(widget, QComboBox):
+                texts = [widget.itemText(i) for i in range(widget.count())]
+            elif isinstance(widget, QListWidget):
+                texts = [widget.item(i).text() for i in range(widget.count())]
+            elif isinstance(widget, QTextEdit):
+                texts = [widget.toPlainText(), widget.placeholderText()]
+            for text in texts:
+                self.assertIsNone(EMOJI.search(text), f"{type(widget).__name__} {widget.objectName()}: {text!r}")
+
+    def test_no_emoji_on_any_screen(self) -> None:
+        from ui.input_panels import FormPanel
+        from ui.reminder_ui import ReminderForm
+        self.sm.settings["ui_style"] = "ios_mono"
+        w = self.open_window("memo-0000")
+        for state in ({}, {"reminder": {"at": "2099-01-02T09:00:00", "repeat": "none"}}, {"is_locked": True},
+                      {"is_locked": True, "_locked": True}, {"is_code_memo": True}, {"_unreadable": True}):
+            with mock.patch.dict(w.memo_data, state):
+                w.apply_look()
+                w.refresh_reminder_badge()
+                w.show_toast("📌 위치를 고정했습니다", warn=True)
+                self.check(w)
+                w.toggle_rollup()
+                self.check(w)
+                w.toggle_rollup()
+        ex = self.explorer()
+        ex.apply_theme_style()
+        ex.open_settings_panel()
+        ex.show_toast("🧱 정렬했습니다", warn=True)
+        for tab in range(ex.settings_panel.tabs.count()):
+            ex.settings_panel.tabs.setCurrentIndex(tab)
+            ex.settings_panel.show_toast("저장했습니다")
+            self.check(ex)
+        late = ReminderForm({"at": "2020-01-02T09:00:00", "repeat": "none"})
+        self.check(late)
+        form = FormPanel("암호", "", [{"label": "암호", "password": True}], "열기")
+        form.show_error("틀렸습니다")
+        self.check(form)
 
 
 if __name__ == "__main__":

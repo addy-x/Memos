@@ -11,7 +11,7 @@ from PyQt6.QtCore import QEvent, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from core import reminders
-from ui import live_settings, modern_style
+from ui import ios_menu, live_settings, modern_style
 from ui.reminder_ui import ReminderPopup, minutes_label
 from ui.themed_dialog import ThemedDialog
 
@@ -258,9 +258,9 @@ class ReminderListPanel(QWidget):
         self.undo_button.setVisible(self._undo is not None)
         if saved:
             detail = f" → {reminders.describe(after)}" if after else ""
-            self.status_label.setText(f"✓ {done_text}{detail}" + (f" · {title}" if title and not after else ""))
+            self.status_label.setText(ios_menu.tidy(f"✓ {done_text}{detail}" + (f" · {title}" if title and not after else "")))
         else:
-            self.status_label.setText("⚠ 저장하지 못했습니다 · 메모 폴더를 확인하세요")
+            self.status_label.setText(ios_menu.tidy("⚠ 저장하지 못했습니다 · 메모 폴더를 확인하세요"))
         self.reload()
 
     def focus_first(self) -> None:

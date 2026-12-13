@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import (
     QTextEdit, QVBoxLayout, QHBoxLayout, QLabel, QDialogButtonBox,
     QLineEdit, QListWidget, QListWidgetItem, QPushButton, QWidget
 )
+from ui import ios_menu
 from ui.check_marks import CheckEdit
 from ui.themed_dialog import ThemedDialog
 from utils.text_utils import clean_plain_text
@@ -146,7 +147,7 @@ class HistoryView(QWidget):
         self.list.setFixedWidth(self.LIST_WIDTH)
         for entry in entries:
             when = str(entry.get("saved_at", ""))[5:16].replace("T", " ").replace("-", ".")
-            name = "🔒 암호 메모" if entry.get("locked") else (str(entry.get("title", "")) or "(제목 없음)")
+            name = ios_menu.tidy("🔒 암호 메모") if entry.get("locked") else (str(entry.get("title", "")) or "(제목 없음)")
             item = QListWidgetItem(when + chr(10) + name)
             item.setToolTip(entry.get("reason", "") or name)
             item.setData(Qt.ItemDataRole.UserRole, entry.get("index"))
@@ -241,7 +242,7 @@ class HistoryView(QWidget):
         password = self.password_edit.text()
         opened = self._reveal(self._entries[row].get("index"), password) if password else None
         if opened is None:
-            self.unlock_error.setText("⚠ 암호가 일치하지 않습니다." if password else "⚠ 암호를 입력하세요.")
+            self.unlock_error.setText(ios_menu.tidy("⚠ 암호가 일치하지 않습니다." if password else "⚠ 암호를 입력하세요."))
             self.unlock_error.show()
             self.password_edit.selectAll()
             self.password_edit.setFocus()
@@ -261,7 +262,7 @@ class HistoryView(QWidget):
         problem = self._check(index, password) if self._check else ""
         if problem:
             # 잠긴 메모이거나 다른 암호로 잠긴 기록: 닫지 않고 이유를 알려 줍니다.
-            self.unlock_error.setText("⚠ " + problem)
+            self.unlock_error.setText(ios_menu.tidy("⚠ " + problem))
             self.unlock_error.show()
             if self.unlock_row.isVisible():
                 self.password_edit.setFocus()

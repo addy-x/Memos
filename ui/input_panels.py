@@ -12,7 +12,7 @@ from PyQt6.QtCore import QEventLoop, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from ui import modern_style
+from ui import ios_menu, modern_style
 
 
 class FormPanel(QWidget):
@@ -85,7 +85,7 @@ class FormPanel(QWidget):
             self.submit()
 
     def show_error(self, message: str) -> None:
-        self.error.setText("⚠ " + message)
+        self.error.setText(ios_menu.tidy("⚠ " + message))
         self.error.show()
 
     def submit(self) -> None:

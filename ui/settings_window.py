@@ -273,7 +273,7 @@ class SettingsWindow(GeneralTabMixin, SyncTabMixin, ThemeTabMixin, ShortcutTabMi
         color = modern_style.DANGER if warn else pal['text']
         self.toast.setStyleSheet(f"color: {color}; background: transparent; font-weight: 700; font-size: {max(9.0, self.ui_font_pt - 1)}pt; "
                                  f"font-family: {modern_style.UI_FONT};")
-        full = ("⚠ " if warn else "✓ ") + text
+        full = ios_menu.clean(("⚠ " if warn else "✓ ") + text, self.sm.settings)
         room = max(80, (self.width() - self.title_label.sizeHint().width()) // 2 - 40)
         self.toast.ensurePolished()
         self.toast.setText(self.toast.fontMetrics().elidedText(full, Qt.TextElideMode.ElideRight, room))

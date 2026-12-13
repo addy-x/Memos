@@ -3,7 +3,7 @@
 체크 상자와 줄 선택, 고른 메모 지우기·복원하기, 휴지통 보기를 맡습니다. (MemoExplorerWindow 에 섞어 쓰는 부분)
 """
 from ui.dialogs import ConflictDialog
-from ui import themed_dialog
+from ui import ios_menu, themed_dialog
 from typing import List, Dict, Any
 from PyQt6.QtWidgets import QDialog
 from PyQt6.QtCore import Qt
@@ -105,7 +105,7 @@ class ExplorerSelectionMixin:
                 if memo_id:
                     ex = next((x for x in self.ui_manager.sync_manager.load_local_memos() if x.get('id') == memo_id), None)
                     # 암호 메모는 풀려 있더라도 견주는 창에 본문을 보이지 않습니다.
-                    shown = lambda memo: ("🔒 암호 메모" if memo.get('is_locked') or memo.get('_locked') or memo.get('_unreadable')
+                    shown = lambda memo: (ios_menu.tidy("🔒 암호 메모") if memo.get('is_locked') or memo.get('_locked') or memo.get('_unreadable')
                                           else memo.get('content', ''))
                     if not ex or ConflictDialog(title, shown(ex), shown(m), self).exec() == QDialog.DialogCode.Accepted:
                         self.ui_manager.sync_manager.restore_memo_locally(memo_id)

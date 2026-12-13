@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLab
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QFont
 
-from ui import modern_style
+from ui import ios_menu, modern_style
 
 # iOS 디자인과 어울리는 글꼴 (있으면 디자인을 고를 때 앱 글꼴로 골라 줌)
 IOS_FONT = "Pretendard"
@@ -110,14 +110,14 @@ class ThemeTabMixin:
         g3_l.addWidget(QLabel("다크 모드 스타일:"))
         self.dark_theme_box = QComboBox()
         for k, v in DARK_THEMES.items():
-            self.dark_theme_box.addItem(v["name"], k)
+            self.dark_theme_box.addItem(ios_menu.clean(v["name"], self.sm.settings), k)
         self.dark_theme_box.setFixedHeight(36)
         g3_l.addWidget(self.dark_theme_box)
 
         g3_l.addWidget(QLabel("라이트 모드 스타일:"))
         self.light_theme_box = QComboBox()
         for k, v in LIGHT_THEMES.items():
-            self.light_theme_box.addItem(v["name"], k)
+            self.light_theme_box.addItem(ios_menu.clean(v["name"], self.sm.settings), k)
         self.light_theme_box.setFixedHeight(36)
         g3_l.addWidget(self.light_theme_box)
 

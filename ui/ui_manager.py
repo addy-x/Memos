@@ -339,7 +339,7 @@ class UIManager:
         title = str(memo.get('title', '')) or "(제목 없음)"
         # 암호 메모는 지금 열려 있더라도 알림 창에 내용을 보이지 않습니다. (암호를 풀어야 보이는 내용)
         sealed = memo.get('is_locked') or memo.get('_locked') or memo.get('_unreadable')
-        detail = "🔒 암호 메모" if sealed else " ".join(clean_plain_text(memo.get('content', '')).split())[:120]
+        detail = ios_menu.tidy("🔒 암호 메모") if sealed else " ".join(clean_plain_text(memo.get('content', '')).split())[:120]
         late = (now - (reminders.due_at(reminder) or now)).total_seconds() > 120
         self._reminder_popups = [p for p in self._reminder_popups if self._still_open(p)]
         popup = ReminderPopup(self.sync_manager.settings, memo_id, title,

@@ -6,7 +6,7 @@ import re
 
 from core import reminders
 from ui.memo_editor import CodeHighlighter
-from ui import modern_style
+from ui import ios_menu, modern_style
 from ui import memo_geometry
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import QColor, QFont, QIcon, QPixmap, QTextCursor
@@ -240,7 +240,6 @@ class MemoApplyMixin:
 
     def show_lock_menu(self) -> None:
         """서식 캡슐의 자물쇠: 암호 걸기·잠그기·바꾸기 메뉴."""
-        from ui import ios_menu
         from PyQt6.QtWidgets import QMenu
         menu = QMenu(self)
         menu.setStyleSheet(modern_style.menu_qss(self.memo_window_get_settings()))
@@ -398,7 +397,8 @@ class MemoApplyMixin:
         if self.memo_data.get('_locked'):
             self.text_edit.setPlaceholderText("")          # 잠긴 메모는 가림막이 본문 자리를 덮고 안내합니다.
         elif self.memo_data.get('_unreadable'):
-            self.text_edit.setPlaceholderText("⚠ 본문을 복호화할 수 없는 메모입니다. (원본은 그대로 보존됩니다)")
+            self.text_edit.setPlaceholderText(
+                ios_menu.tidy("⚠ 본문을 복호화할 수 없는 메모입니다. (원본은 그대로 보존됩니다)"))
         else:
             self.text_edit.setPlaceholderText("")
         self.lock_overlay.refresh()

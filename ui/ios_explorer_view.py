@@ -518,9 +518,9 @@ class IosExplorerView(QFrame):
         self.btn_fav.setProperty("fav", bool(m.get('is_favorite')))
         self._apply_icons(*self._ink())
         if m.get('_unreadable'):
-            text = "⚠ 본문을 복호화할 수 없는 메모입니다."
+            text = "본문을 복호화할 수 없는 메모입니다."
         elif sealed(m):
-            text = "🔒 암호 메모입니다. 메모를 열어 암호를 입력하면 볼 수 있습니다."
+            text = "암호 메모입니다. 메모를 열어 암호를 입력하면 볼 수 있습니다."
         else:
             content = m.get('content', '')
             w = self.ex.ui_manager.memo_windows.get(m.get('id', ''))
