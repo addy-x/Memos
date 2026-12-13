@@ -35,7 +35,7 @@ class ExplorerPanelsMixin:
         self._apply_minimum_size()
         self.setMaximumSize(16777215, 16777215)
         if geom and len(geom) == 4 and not self.isMaximized():
-            self.resize(max(580, int(geom[2])) + self._sidebar_extra + self._settings_extra + self.preview_extra(), max(440, int(geom[3])))
+            self.resize(max(580, int(geom[2])) + self._sidebar_extra + self._settings_extra, max(440, int(geom[3])))
         if fixed:
             # 모니터 간 이동(DPI 변경) 등 어떤 경우에도 크기가 변하지 않도록 고정
             self.setFixedSize(self.size())
@@ -65,7 +65,7 @@ class ExplorerPanelsMixin:
             if holder.layout():
                 holder.layout().invalidate()
                 holder.layout().activate()
-        self.setMinimumSize(self.MIN_WIDTH + self._sidebar_extra + self._settings_extra + self.preview_extra(),
+        self.setMinimumSize(self.MIN_WIDTH + self._sidebar_extra + self._settings_extra,
                             max(self.MIN_HEIGHT, self.minimumSizeHint().height()))
 
     def _fit_header(self) -> None:
@@ -101,20 +101,19 @@ class ExplorerPanelsMixin:
         return self.x() + self._sidebar_extra + (self._settings_extra if self._settings_side == "left" else 0)
 
     def content_width(self) -> int:
-        """사이드바·환경설정 패널·(iOS) 미리보기 칸으로 덧붙인 영역을 뺀, 탐색기 본래 너비."""
-        return self.width() - self._sidebar_extra - self._settings_extra - self.preview_extra()
+        """사이드바·환경설정 패널로 덧붙인 영역을 뺀, 탐색기 본래 너비."""
+        return self.width() - self._sidebar_extra - self._settings_extra
 
-    def _grow_sideways(self, delta: int, to_left: bool, stay_on_screen: bool = False, start: Any = None) -> None:
+    def _grow_sideways(self, delta: int, to_left: bool, stay_on_screen: bool = False) -> None:
         """창을 옆으로 delta 만큼 늘립니다(음수면 줄임). to_left 면 왼쪽으로, 아니면 오른쪽으로.
 
         덧붙는 영역(폴더 사이드바·환경설정 패널)만큼만 늘리므로 탐색기 본래 영역의 위치와 크기는 그대로입니다.
         stay_on_screen 이면 늘어난 쪽이 화면 밖으로 나가지 않게 합니다.
-        start 는 지금 크기 대신 기준으로 삼을 창 자리입니다. (최대화에서 막 복원할 때)
         """
         if delta == 0 or self.isMaximized():
             return
         fixed = self.is_size_fixed()
-        geom = start or self.geometry()
+        geom = self.geometry()
         # 덧붙는 영역을 여닫은 것이 배치에 반영된 뒤에 크기를 바꿔야, 예전 최소 너비에 걸리지 않습니다.
         for holder in (self.bg, self):
             if holder.layout():

@@ -157,8 +157,9 @@ class IosExplorerView(QFrame):
     """탐색기 안에 들어가는 iOS 3단 화면."""
 
     SIDEBAR_W = 230
-    LIST_W = 340
-    LIST_MIN_W = 300              # 미리보기를 숨겼을 때 목록의 최소 너비 (탐색기의 가장 좁은 창에 사이드바와 함께 들어감)
+    SIDEBAR_NARROW_W = 170        # 좁은 창(NARROW_W 미만)에서 미리보기까지 켰을 때의 사이드바
+    NARROW_W, TIGHT_W = 800, 640  # TIGHT_W 보다도 좁으면 미리보기를 켠 동안 사이드바를 접음
+    LIST_W = 340                  # 미리보기를 켰을 때 목록의 가장 넓은 너비 (좁은 창에서는 미리보기와 나눠 씀)
     STRIP_H = 40
 
     def __init__(self, ex: Any) -> None:
@@ -167,6 +168,7 @@ class IosExplorerView(QFrame):
         self.setObjectName("IosExplorer")
         self.scope = "all"            # all / fav / reminder / tag
         self.tag = ""
+        self._preview_shown = True
         self.sort = "updated"         # updated / title / folder
         self.memo: Optional[Dict[str, Any]] = None
         outer = QVBoxLayout(self)
@@ -228,16 +230,40 @@ class IosExplorerView(QFrame):
         super().mouseDoubleClickEvent(e)
 
     def show_preview(self, opening: bool) -> None:
-        """미리보기 칸을 보이거나 숨깁니다. 숨기면 목록이 남는 너비를 모두 씁니다. (창 너비는 탐색기가 바꿈)"""
+        """미리보기 칸을 보이거나 숨깁니다. 창 크기는 그대로이고, 숨기면 그 자리를 목록이 씁니다."""
+        self._preview_shown = opening
         self.preview_col.setVisible(opening)
-        self.list_col.setMinimumWidth(self.LIST_W if opening else self.LIST_MIN_W)
-        self.list_col.setMaximumWidth(self.LIST_W if opening else 16777215)
+        self._fit_columns()
         self.btn_preview.setToolTip("미리보기 숨기기" if opening else "미리보기 보기")
+
+    def _fit_columns(self) -> None:
+        """지금 너비를 사이드바 · 목록 · 미리보기가 나눠 씁니다."""
+        if self._preview_shown:
+            width = self.width()
+            side = self.SIDEBAR_W if width >= self.NARROW_W else self.SIDEBAR_NARROW_W if width >= self.TIGHT_W else 0
+            self.list_col.setFixedWidth(max(0, min(self.LIST_W, (width - side) * 45 // 100)))
+        else:
+            side = self.SIDEBAR_W
+            self.list_col.setMinimumWidth(0)
+            self.list_col.setMaximumWidth(16777215)
+        self.side_col.setFixedWidth(side)
+        if self.list_col.property("leftEdge") != (side == 0):      # 사이드바를 접으면 목록이 창의 왼쪽 끝이 됨
+            self.list_col.setProperty("leftEdge", side == 0)
+            self.list_col.style().unpolish(self.list_col)
+            self.list_col.style().polish(self.list_col)
+
+    def minimumSizeHint(self) -> QSize:
+        """칸 너비는 창에 맞춰 나누므로, 지금 나눠 둔 너비 때문에 창이 밀려 커지지 않게 합니다."""
+        return QSize(0, super().minimumSizeHint().height())
+
+    def resizeEvent(self, e: Any) -> None:
+        super().resizeEvent(e)
+        self._fit_columns()
 
     def _build_sidebar(self) -> QWidget:
         side = QFrame()
         side.setObjectName("IosSidebar")
-        side.setFixedWidth(self.SIDEBAR_W)
+        self.side_col = side                             # 너비는 _fit_columns 에서
         lay = QVBoxLayout(side)
         lay.setContentsMargins(14, 14, 10, 14)
         lay.setSpacing(6)
@@ -276,6 +302,7 @@ class IosExplorerView(QFrame):
         lay.addLayout(top)
         self.heading = QLabel("")
         self.heading.setObjectName("Heading")
+        self.heading.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         lay.addWidget(self.heading)
         self.count = QLabel("")
         self.count.setObjectName("Muted")
@@ -335,6 +362,7 @@ class IosExplorerView(QFrame):
         lay.addLayout(top)
         self.meta = QLabel("")
         self.meta.setObjectName("Muted")
+        self.meta.setWordWrap(True)
         self.meta.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self.meta)
         lay.addSpacing(6)
@@ -733,6 +761,7 @@ class IosExplorerView(QFrame):
             QPushButton#Strip {{ background: transparent; border: none; border-radius: 7px; }}
             QPushButton#Strip:hover {{ background: {modern_style.rgba(ink, 0.10)}; }}
             QFrame#IosListCol {{ background: {card}; {list_edge} }}
+            QFrame#IosListCol[leftEdge="true"] {{ border-bottom-left-radius: 14px; }}
             QFrame#IosPreviewCol {{ background: {card}; border-bottom-right-radius: 14px; }}
             QPushButton#Round {{ background: {modern_style.rgba(ink, 0.07)}; color: {ink}; border: none; border-radius: 15px;
                 font-size: 11pt; font-family: {font}; }}

@@ -1065,8 +1065,7 @@ class DesignStyleTest(UiTestCase):
         ex.apply_theme_style()
         view = ex.ios_view
         self.assertTrue(view.isVisibleTo(ex) and not ex.classic_box.isVisibleTo(ex))   # 본래 화면 대신 3단 화면
-        self.assertEqual(ex.width(), width + ex.IOS_EXTRA_WIDTH)                       # 창은 덧붙인 만큼만 늘고
-        self.assertEqual(ex.content_width(), content)                                  # 본래 너비는 그대로
+        self.assertEqual((ex.width(), ex.content_width()), (width, content))           # 창 크기는 그대로
         self.assertFalse(ex.folder_list.isVisibleTo(ex))
         memos = [view.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(view.list.count())]
         memos = [m for m in memos if isinstance(m, dict)]
@@ -1085,18 +1084,19 @@ class DesignStyleTest(UiTestCase):
         self.sm.settings["ui_style"] = "modern"
         ex.apply_theme_style()
         self.assertTrue(ex.classic_box.isVisibleTo(ex) and not view.isVisibleTo(ex))
-        self.assertEqual((ex.preview_extra(), ex.width(), ex.content_width()), (0, width, content))
+        self.assertEqual((ex.width(), ex.content_width()), (width, content))
 
     def test_ios_explorer_preview_can_be_hidden_and_window_buttons_stay(self) -> None:
         self.sm.settings["ui_style"] = "ios"
         ex = self.explorer()
-        view, width, content = ex.ios_view, ex.width(), ex.content_width()
+        view, size = ex.ios_view, ex.geometry()
+        ex.show()
         view.btn_preview.click()
         self.assertFalse(view.preview_col.isVisibleTo(ex))
         self.assertFalse(self.sm.settings["ios_preview_open"])
-        self.assertEqual((ex.width(), ex.content_width()), (width - ex.IOS_EXTRA_WIDTH, content))   # 창이 그만큼 좁아짐
         _app.processEvents()
-        self.assertLessEqual(view.minimumSizeHint().width(), ex.MIN_WIDTH - 2 * ex.EDGE_MARGIN)     # 가장 좁은 창에도 들어감
+        self.assertEqual(ex.geometry(), size)                                                       # 창은 그대로
+        self.assertEqual(view.list_col.geometry().right(), view.width() - 1)                        # 빈자리는 목록이 씀
         for button in (view.btn_win_min, view.btn_win_max, view.btn_win_close, view.btn_preview):
             self.assertTrue(button.isVisibleTo(ex))                                                 # 창 버튼은 맨 위 줄에 그대로
         ex.show_toast("📌 화면 고정 켜짐")
@@ -1104,9 +1104,9 @@ class DesignStyleTest(UiTestCase):
         ex.close()
         self.ui.explorer_window = None
         ex = self.explorer()                                                                        # 다시 열어도 숨긴 채
-        self.assertEqual((ex.preview_extra(), ex.content_width()), (0, content))
+        self.assertFalse(ex.ios_view.preview_col.isVisibleTo(ex))
         ex.toggle_ios_preview()
-        self.assertEqual((ex.width(), ex.content_width()), (width, content))
+        self.assertEqual(ex.size(), size.size())
         self.assertTrue(ex.ios_view.preview_col.isVisibleTo(ex))
 
     def test_ios_explorer_theme_button_switches_light_and_dark_at_once(self) -> None:
@@ -1164,16 +1164,50 @@ class DesignStyleTest(UiTestCase):
         self.assertFalse(w.isVisible())
         self.assertTrue(w.memo_data["is_rolled_up"])                                 # 다시 열면 접힌 채
 
-    def test_ios_preview_toggled_while_maximized_is_applied_on_restore(self) -> None:
+    def test_ios_preview_toggle_never_changes_the_window_size(self) -> None:
+        self.sm.settings.update(ui_style="ios", explorer_geom=[0, 0, 700, 600])
+        for fixed in (False, True):
+            self.sm.settings["explorer_fixed_size"] = fixed
+            ex = self.explorer()
+            ex.show()
+            for settings_open in (False, True):
+                if settings_open:
+                    self.ui.toggle_settings()
+                _app.processEvents()
+                before = ex.geometry()
+                for _ in range(4):
+                    ex.ios_view.btn_preview.click()
+                    _app.processEvents()
+                    self.assertEqual(ex.geometry(), before, (fixed, settings_open))
+            ex.close()
+            self.ui.explorer_window = None
+            self.assertEqual(self.sm.settings["explorer_geom"][2], 700)                  # 저장하는 크기도 그대로
+
+    def test_ios_preview_toggled_while_maximized_keeps_the_restored_size(self) -> None:
         self.sm.settings["ui_style"] = "ios"
         ex = self.explorer()
-        width, content = ex.width(), ex.content_width()
+        size = ex.size()
         ex.toggle_maximize()
         _app.processEvents()
         ex.toggle_ios_preview()
         ex.toggle_maximize()
         _app.processEvents()
-        self.assertEqual((ex.width(), ex.content_width()), (width - ex.IOS_EXTRA_WIDTH, content))
+        self.assertEqual(ex.size(), size)
+
+    def test_ios_three_columns_fit_in_the_narrowest_window(self) -> None:
+        self.sm.settings.update(ui_style="ios", ios_preview_open=True)
+        ex = self.explorer()
+        ex.show()
+        view = ex.ios_view
+        for width in (1200, 880, 700, ex.MIN_WIDTH):
+            ex.resize(width, ex.height())
+            self.assertEqual(ex.width(), width)
+            _app.processEvents()
+            middle, right = view.list_col.geometry(), view.preview_col.geometry()
+            self.assertEqual((middle.left(), right.left()), (view.side_col.width(), middle.right() + 1), width)
+            self.assertEqual(right.right(), view.width() - 1, width)                      # 잘리거나 겹치지 않음
+            for col in (view.list_col, view.preview_col):
+                self.assertLessEqual(col.minimumSizeHint().width(), col.width(), width)
 
     def test_ios_reminder_panel_calendar_follows_the_memo_color(self) -> None:
         from ui.reminder_ui import ReminderForm

@@ -40,10 +40,7 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         self.current_folder: str = str(self.ui_manager.sync_manager.settings.get("explorer_folder", folders.ALL) or folders.ALL)
         # 사이드바를 열어 창 왼쪽에 덧붙인 너비. 탐색기 본래 크기(글자 크기 계산·저장되는 창 크기)에는 넣지 않습니다.
         self._sidebar_extra: int = 0
-        self._preview_extra: int = 0        # iOS 3단 배치의 오른쪽 미리보기 칸 너비 (사이드바처럼 본래 크기에서 뺌)
         self._three_columns: bool = False
-        self._late_width: int = 0           # 최대화한 동안 미뤄 둔 너비 변화와, 최대화하기 전의 창 자리
-        self._normal_geometry: Optional[QRect] = None
         self._checked_ids: set = set()      # 체크해 둔 메모의 id (목록을 다시 그려도 유지)
         # 환경설정 패널: 열면 탐색기 창이 그만큼 옆으로 늘어납니다. (오른쪽에 자리가 없으면 왼쪽)
         self.settings_panel: Optional[SettingsWindow] = None
@@ -253,7 +250,6 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
             self.btn_win_max.setText("")
             self.btn_win_max.setToolTip("최대화")
         else:
-            self._normal_geometry = self.geometry()
             self.showMaximized()
             self.btn_win_max.setText("")
             self.btn_win_max.setToolTip("복원")
@@ -263,7 +259,6 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         if event.type() == QEvent.Type.WindowStateChange:
             if getattr(self, 'ios_view', None) is not None:
                 self.ios_view.apply_style()              # 최대화 ↔ 복원 아이콘
-            QTimer.singleShot(0, self._apply_late_width)
 
     def toggle_app_theme(self) -> None:
         cur = self.ui_manager.sync_manager.settings.get('app_theme', 'white')
