@@ -28,6 +28,7 @@ class MemoCodeMixin:
         self.memo_data['code_lang'] = lang
         theme = self.memo_data.get('code_theme', 'dark')
         self.highlighter = CodeHighlighter(self.text_edit.document(), lang, theme)
+        self.refresh_markdown_view()
         self._mark_edited()
 
     def prettify_code(self) -> None:

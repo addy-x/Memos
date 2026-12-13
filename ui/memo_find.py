@@ -51,6 +51,7 @@ class MemoFindMixin:
         cc_layout.addWidget(self.search_bar)
 
     def show_search_only(self) -> None:
+        self.set_markdown_view(False)                    # 찾기는 편집 화면에서 합니다.
         self.r_in.hide()
         self.r_btn.hide()
         self.search_bar.show()
@@ -58,6 +59,7 @@ class MemoFindMixin:
         self.s_in.selectAll()
 
     def show_search_and_replace(self) -> None:
+        self.set_markdown_view(False)
         self.r_in.show()
         self.r_btn.show()
         self.search_bar.show()

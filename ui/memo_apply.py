@@ -257,6 +257,7 @@ class MemoApplyMixin:
             self._apply_data_internal(refill)
             modern_style.apply_memo(self)
             self.apply_style_chrome()
+            self.refresh_markdown_view()
             # 화면을 다시 채우는 것은 수정이 아닙니다. 저장을 기다리던 입력이 있었을 때만 '고침' 표시를 유지합니다.
             if refill:
                 self.text_edit.document().setModified(bool(was_modified))

@@ -115,16 +115,48 @@
   }
   #fab svg { width: 26px; height: 26px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; }
 
+  .title-row { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding-right: 12px; }
   #title {
-    border: none; border-bottom: 1px solid var(--line); background: transparent; outline: none;
-    font-size: 19px; font-weight: 700; padding: 12px 14px; width: 100%;
+    border: none; background: transparent; outline: none;
+    font-size: 19px; font-weight: 700; padding: 12px 14px; flex: 1; min-width: 0;
   }
+  #btn-md { flex: none; min-width: 48px; height: 40px; }
   .notice { font-size: 13px; padding: 8px 14px; background: var(--soft); color: var(--muted); border-bottom: 1px solid var(--line); }
   #body {
     flex: 1; width: 100%; border: none; outline: none; resize: none; background: transparent;
     padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); font-size: 16px; line-height: 1.55;
   }
   #body.code { font-family: var(--mono); font-size: 14.5px; white-space: pre; overflow-x: auto; }
+  /* 마크다운 보기 (읽기 전용) */
+  #md {
+    flex: 1; overflow-y: auto; padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); font-size: 16px; line-height: 1.55;
+    overflow-wrap: anywhere; outline: none;
+  }
+  #md > :first-child { margin-top: 0; }
+  #md h1, #md h2, #md h3, #md h4, #md h5, #md h6 { margin: 18px 0 8px; line-height: 1.3; letter-spacing: -.3px; }
+  #md h1 { font-size: 24px; } #md h2 { font-size: 20px; } #md h3 { font-size: 17.5px; } #md h4, #md h5, #md h6 { font-size: 16px; }
+  #md p { margin: 0 0 10px; }
+  #md ul, #md ol { margin: 0 0 10px; padding-left: 24px; }
+  #md li > ul, #md li > ol { margin-bottom: 0; }
+  #md li { margin: 3px 0; }
+  #md li.task { list-style: none; margin-left: -24px; padding-left: 24px; position: relative; }
+  #md .box {
+    position: absolute; left: 1px; top: .28em; width: 16px; height: 16px; border: 1.5px solid var(--muted); display: grid; place-items: center;
+  }
+  #md .box.on { background: var(--accent); border-color: var(--accent); }
+  #md .box.on::after { content: ""; width: 8px; height: 4px; border: solid #fff; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+  #md .done { color: var(--muted); text-decoration: line-through; }
+  #md blockquote { margin: 0 0 10px; padding: 2px 0 2px 12px; border-left: 3px solid var(--line); color: var(--muted); }
+  #md blockquote > :last-child { margin-bottom: 0; }
+  #md a { color: var(--accent); }
+  #md code { font-family: var(--mono); font-size: .92em; background: var(--soft); padding: 1px 4px; }
+  #md pre { margin: 0 0 10px; padding: 10px 12px; background: var(--soft); overflow-x: auto; }
+  #md pre code { background: transparent; padding: 0; white-space: pre; overflow-wrap: normal; }
+  #md .table { overflow-x: auto; margin: 0 0 10px; }
+  #md table { border-collapse: collapse; font-size: 15px; overflow-wrap: normal; }
+  #md th, #md td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; }
+  #md th { background: var(--soft); }
+  #md hr { border: none; border-top: 1px solid var(--line); margin: 14px 0; }
   .meta { font-size: 12px; color: var(--muted); padding: 6px 14px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 
   #scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
@@ -210,9 +242,13 @@
       <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
     </button>
   </div>
-  <input id="title" type="text" placeholder="제목" autocomplete="off">
+  <div class="title-row">
+    <input id="title" type="text" placeholder="제목" autocomplete="off">
+    <button id="btn-md" class="chip" aria-label="마크다운으로 보기" aria-pressed="false">MD</button>
+  </div>
   <div id="notice" class="notice" hidden></div>
   <textarea id="body" placeholder="내용을 입력하세요" autocapitalize="sentences"></textarea>
+  <div id="md" tabindex="0" aria-label="마크다운 보기" hidden></div>
   <div id="meta" class="meta"></div>
 </section>
 
@@ -902,10 +938,182 @@ function startEditing(state) {
   }
   notice.hidden = !(state.readOnly || rich);
   for (const id of ["btn-check", "btn-fav", "btn-folder", "btn-color", "btn-lock", "btn-del"]) $(id).hidden = state.readOnly && id !== "btn-del";
+  // 마크다운 보기는 메모를 열 때마다 꺼진 채로 시작합니다. JSON·SQL 같은 코드 메모와 못 여는 메모에는 단추가 없습니다.
+  $("btn-md").hidden = state.readOnly || (!!memo.is_code_memo && !MD_LANGS.includes(memo.code_lang));
+  setMarkdownView(false);
   refreshEditBar();
   show("v-edit");
   if (state.isNew) setTimeout(() => $("body").focus(), 50);
 }
+
+// ── 마크다운 보기 (읽기 전용. 저장되는 본문은 바뀌지 않음) ─────────────────────
+const MD_LANGS = ["Markdown", "Plain Text"];
+let mdOn = false;
+
+function setMarkdownView(on) {
+  mdOn = on;
+  const view = $("md");
+  view.textContent = "";                         // 닫은 암호 메모의 글자가 남지 않게
+  if (on) {
+    $("body").blur();
+    view.appendChild(renderMarkdown($("body").value));
+  }
+  view.hidden = !on;
+  view.scrollTop = 0;
+  $("body").hidden = on;
+  $("btn-check").hidden = on || !!(editing && editing.readOnly);
+  $("btn-md").classList.toggle("on", on);
+  $("btn-md").setAttribute("aria-pressed", String(on));
+}
+
+/** 메모 글자를 마크다운 원문으로: 체크 상자(☐ ☑)와 '• ' 목록을 마크다운 기호로. (PC 앱의 utils/markdown_text.py 와 같은 규칙) */
+function mdSource(line) {
+  return line.replace(/^(\s*)([☐☑])\s?/, (m, indent, box) => indent + "- [" + (box === BOX_ON ? "x" : " ") + "] ")
+    .replace(/^(\s*)•\s+/, "$1- ");
+}
+
+const MD_FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+const MD_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+const MD_HEAD = /^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
+const MD_RULE = /^\s{0,3}([-*_])\s*(?:\1\s*){2,}$/;
+const MD_QUOTE = /^\s{0,3}>\s?/;
+const MD_DIVIDER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+const isTableAt = (lines, i) => lines[i].includes("|") && i + 1 < lines.length && lines[i + 1].includes("|") && MD_DIVIDER.test(lines[i + 1]);
+
+/** 마크다운을 화면 조각으로. 글자는 모두 textContent 로 넣으므로 본문에 적힌 HTML 은 글자 그대로 보입니다. */
+function renderMarkdown(text) {
+  const out = document.createDocumentFragment();
+  let fenced = "";
+  const lines = text.replace(/\r\n?/g, "\n").split("\n").map((line) => {       // 코드 블록 안은 손대지 않음
+    const mark = MD_FENCE.exec(line);
+    if (fenced) { if (closesFence(line, fenced)) fenced = ""; return line; }
+    if (mark) { fenced = mark[1]; return line; }
+    return mdSource(line);
+  });
+  mdBlocks(lines, out);
+  return out;
+}
+function closesFence(line, fence) {
+  const t = line.trim();
+  return t.startsWith(fence) && !t.split(fence[0]).join("");
+}
+
+function mdBlocks(lines, out) {
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    let m;
+    if (!line.trim()) { i++; continue; }
+    if ((m = MD_FENCE.exec(line))) {
+      const code = [];
+      for (i++; i < lines.length && !closesFence(lines[i], m[1]); i++) code.push(lines[i]);
+      i++;
+      out.appendChild(el("pre", {}, [el("code", {textContent: code.join("\n")})]));
+    } else if ((m = MD_HEAD.exec(line))) {
+      out.appendChild(mdInline(m[2], el("h" + m[1].length)));
+      i++;
+    } else if (MD_RULE.test(line)) {
+      out.appendChild(el("hr"));
+      i++;
+    } else if (MD_QUOTE.test(line)) {
+      const inner = [];
+      for (; i < lines.length && MD_QUOTE.test(lines[i]); i++) inner.push(lines[i].replace(MD_QUOTE, ""));
+      const quote = el("blockquote");
+      mdBlocks(inner, quote);
+      out.appendChild(quote);
+    } else if (isTableAt(lines, i)) {
+      i = mdTable(lines, i, out);
+    } else if (MD_ITEM.test(line)) {
+      i = mdList(lines, i, out);
+    } else {
+      const para = [];
+      do para.push(lines[i++].trim());
+      while (i < lines.length && lines[i].trim() && !MD_FENCE.test(lines[i]) && !MD_HEAD.test(lines[i]) && !MD_RULE.test(lines[i])
+             && !MD_QUOTE.test(lines[i]) && !MD_ITEM.test(lines[i]) && !isTableAt(lines, i));
+      const p = el("p");
+      para.forEach((part, n) => { if (n) p.appendChild(el("br")); mdInline(part, p); });      // 메모는 줄을 바꾼 대로 보임
+      out.appendChild(p);
+    }
+  }
+}
+
+const mdIndent = (space) => space.replace(/\t/g, "    ").length;
+
+function mdList(lines, i, out) {
+  const first = MD_ITEM.exec(lines[i]);
+  const indent = mdIndent(first[1]), ordered = /\d/.test(first[2]);
+  const list = el(ordered ? "ol" : "ul");
+  if (ordered) list.start = parseInt(first[2], 10);
+  let item = null;
+  while (i < lines.length) {
+    const m = MD_ITEM.exec(lines[i]);
+    if (!m || MD_RULE.test(lines[i])) {
+      // 들여 쓴 다음 줄은 윗항목에 이어 붙입니다.
+      if (item && lines[i].trim() && mdIndent(/^\s*/.exec(lines[i])[0]) > indent && !MD_FENCE.test(lines[i])) {
+        item.appendChild(el("br"));
+        mdInline(lines[i].trim(), item);
+        i++;
+        continue;
+      }
+      break;
+    }
+    const depth = mdIndent(m[1]);
+    if (depth > indent && item) { i = mdList(lines, i, item); continue; }
+    if (depth < indent || /\d/.test(m[2]) !== ordered) break;
+    item = el("li");
+    const task = /^\[([ xX])\](?:\s+(.*))?$/.exec(m[3]);
+    if (task) {
+      const done = task[1] !== " ";
+      item.className = "task";
+      const box = el("span", {className: "box" + (done ? " on" : "")});
+      box.setAttribute("role", "img");
+      box.setAttribute("aria-label", done ? "끝냄" : "할 일");
+      item.appendChild(box);
+      item.appendChild(mdInline(task[2] || "", el("span", {className: done ? "done" : ""})));
+    } else {
+      mdInline(m[3], item);
+    }
+    list.appendChild(item);
+    i++;
+  }
+  out.appendChild(list);
+  return i;
+}
+
+function mdTable(lines, i, out) {
+  const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+  const row = (tag, values, width) => el("tr", {}, Array.from({length: width}, (_, n) => mdInline(values[n] || "", el(tag))));
+  const head = cells(lines[i]);
+  const body = el("tbody");
+  for (i += 2; i < lines.length && lines[i].trim() && lines[i].includes("|"); i++) body.appendChild(row("td", cells(lines[i]), head.length));
+  out.appendChild(el("div", {className: "table"}, [el("table", {}, [el("thead", {}, [row("th", head, head.length)]), body])]));
+  return i;
+}
+
+/** 글줄 안의 꾸밈: `코드` · [글](주소) · 주소 · **굵게** · ~~취소선~~ · *기울임*. node 에 붙여 돌려줍니다. */
+function mdInline(text, node) {
+  const re = /`([^`]+)`|\[([^\]]+)\]\(([^()\s]+)\)|(https?:\/\/[^\s<>]*[^\s<>.,;:!?)\]'"])|\*\*(?=\S)(.+?)\*\*|~~(?=\S)(.+?)~~|\*(?=[^\s*])([^*]*[^\s*])\*/g;
+  let last = 0, m;
+  const put = (s) => { if (s) node.appendChild(document.createTextNode(s)); };
+  while ((m = re.exec(text))) {
+    put(text.slice(last, m.index));
+    last = re.lastIndex;
+    if (m[1] !== undefined) node.appendChild(el("code", {textContent: m[1]}));
+    else if (m[2] !== undefined) {
+      if (/^(https?:\/\/|mailto:)/i.test(m[3])) node.appendChild(mdInline(m[2], mdLink(m[3])));
+      else put(m[0]);                                  // 웹 주소가 아니면 링크로 만들지 않음
+    } else if (m[4] !== undefined) {
+      const a = mdLink(m[4]);
+      a.textContent = m[4];
+      node.appendChild(a);
+    } else if (m[5] !== undefined) node.appendChild(mdInline(m[5], el("strong")));
+    else if (m[6] !== undefined) node.appendChild(mdInline(m[6], el("del")));
+    else node.appendChild(mdInline(m[7], el("em")));
+  }
+  put(text.slice(last));
+  return node;
+}
+const mdLink = (href) => el("a", {href, target: "_blank", rel: "noopener noreferrer"});
 
 // ── 체크리스트 · 알림 (PC 앱과 같은 규칙) ─────────────────────────────────────
 const BOX_OFF = "☐", BOX_ON = "☑";
@@ -1087,6 +1295,7 @@ async function closeEditing() {
     if (pick.value !== "leave") return;
   }
   editing = null;
+  setMarkdownView(false);
   show("v-list");
   renderList();
 }
@@ -1211,10 +1420,10 @@ $("tag").onchange = renderList;
 $("btn-drawer").onclick = () => setDrawer(!$("drawer").classList.contains("open"));
 $("drawer-scrim").onclick = () => setDrawer(false);
 // 전체 / 일반 / 코드 / ★ 필터
-document.querySelectorAll(".chip").forEach((chip) => {
+document.querySelectorAll(".chip[data-filter]").forEach((chip) => {
   chip.onclick = () => {
     filter = chip.dataset.filter;
-    document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === chip));
+    document.querySelectorAll(".chip[data-filter]").forEach((c) => c.classList.toggle("on", c === chip));
     renderList();
   };
 });
@@ -1232,6 +1441,7 @@ $("btn-fav").onclick = () => {
 $("title").oninput = () => markDirty(false);
 $("body").oninput = () => markDirty(true);
 $("btn-check").onclick = cycleChecklist;
+$("btn-md").onclick = () => setMarkdownView(!mdOn);
 // 체크 상자 바로 뒤에서 지우기: 상자와 그 뒤의 공백을 한 번에 지웁니다. (PC 앱과 같은 규칙)
 $("body").addEventListener("beforeinput", (ev) => {
   if (ev.inputType !== "deleteContentBackward" || !editing || editing.readOnly) return;

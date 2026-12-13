@@ -481,6 +481,22 @@ def _flat_button(ink: str, fill: str = "transparent") -> str:
             f"QPushButton:hover {{ background: {_rgba(ink, 0.12)}; }}")
 
 
+def style_md_button(w: Any) -> None:
+    """메모 창의 MD(마크다운 보기) 버튼. 보는 중이면 고정 버튼이 켜졌을 때와 같은 방식으로 칠합니다."""
+    c = memo_colors(w)
+    on = w.is_markdown_view()
+    if c["ios"]:
+        fill, text = rgba(c["strong"], 0.30) if on else rgba(c["ink"], 0.08), c["ink"]
+    elif c["neo"]:
+        fill, text = rgba(c["ink"], 0.16) if on else "transparent", c["ink"]
+    else:
+        fill, text = (c["accent"], c["on_strong"]) if on else ("transparent", c["ink"])
+    w.btn_md.setStyleSheet(
+        f"QPushButton {{ background: {fill}; border: none; border-radius: {r(13)}; color: {text}; padding: 0; "
+        f"font-size: 8pt; font-weight: 700; font-family: {UI_FONT}; }} "
+        f"QPushButton:hover {{ background: {fill if on else rgba(c['ink'], 0.18 if c['ios'] else 0.12)}; }}")
+
+
 def style_window_buttons(ink: str, close: Any, *others: Any) -> None:
     """최소화·최대화 등은 옅은 호버, 닫기는 빨간 호버."""
     for btn in others:

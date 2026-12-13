@@ -98,6 +98,7 @@ class MemoRollupMixin:
         # 접은 메모를 그보다 좁게 줄일 수 없게 됩니다.
         self.btn_min.setToolTip("펼치기 (Ctrl+M)" if rolled else "접기 (Ctrl+M)")
         self.btn_max.setVisible(not rolled and not self.is_ios_look())
+        self.btn_md.setVisible(not rolled and self.can_show_markdown())
         show_code_controls = not rolled and bool(self.memo_data.get('is_code_memo', False))
         for control in (self.btn_code_theme, self.code_lang_box, self.btn_format_code, self.btn_lang_icon):
             control.setVisible(show_code_controls)

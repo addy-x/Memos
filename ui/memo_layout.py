@@ -42,6 +42,7 @@ class MemoLayoutMixin:
         self.text_edit.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.text_edit.customContextMenuRequested.connect(self.show_menu)
         self.text_edit.installEventFilter(self)
+        self._build_markdown_view()
 
         self.toast = QLabel("")
         self.toast.setStyleSheet("color: #0A84FF; font-weight: bold; font-size: 10pt;")
@@ -140,6 +141,14 @@ class MemoLayoutMixin:
         self.lbl_alarm = QLabel("⏰")
         self.lbl_alarm.hide()
         ctrl.addWidget(self.lbl_alarm)
+
+        # 마크다운 보기 버튼: 누르면 본문을 마크다운으로 꾸며 보여 주고, 다시 누르면 편집 화면으로
+        self.btn_md = QPushButton("MD")
+        self.btn_md.setFixedSize(28, 26)
+        self.btn_md.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_md.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.btn_md.clicked.connect(self.toggle_markdown_view)
+        ctrl.addWidget(self.btn_md)
 
         # 핀 버튼
         self.btn_pin = QPushButton("")

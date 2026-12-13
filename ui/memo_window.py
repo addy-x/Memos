@@ -21,9 +21,10 @@ from ui.memo_layout import MemoLayoutMixin
 from ui.memo_apply import MemoApplyMixin
 from ui.memo_drag import MemoDragMixin
 from ui.memo_code import MemoCodeMixin
+from ui.memo_markdown import MemoMarkdownMixin
 
 
-class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, MemoRollupMixin, MemoSavingMixin, MemoFindMixin, MemoMenuMixin, MemoLockMixin, MemoFormatMixin, QWidget):
+class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, MemoMarkdownMixin, MemoRollupMixin, MemoSavingMixin, MemoFindMixin, MemoMenuMixin, MemoLockMixin, MemoFormatMixin, QWidget):
     """
     개별 메모장 창 클래스:
     - 옵션 2: 애플 모던 사이버/네온 핀 뱃지 (📍 / 📌)
@@ -280,6 +281,7 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
 
 
     def toggle_sub_fmt_panel(self) -> None:
+        self.set_markdown_view(False)                    # 글꼴 줄은 편집할 때만
         is_vis = self.sub_fmt_widget.isVisible()
         self.sub_fmt_widget.setVisible(not is_vis)
         if not self.is_ios_look():
@@ -316,6 +318,9 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
                 elif event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton:
                     self.mouseReleaseEvent(event)
                     return True
+
+        if hasattr(self, 'md_view') and obj == self.text_edit and event.type() == QEvent.Type.Resize:
+            self._place_markdown_view()
 
         return super().eventFilter(obj, event)
 
