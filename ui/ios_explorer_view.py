@@ -201,8 +201,8 @@ class IosExplorerView(QFrame):
         lay.setSpacing(2)
         ex = self.ex
         self.btn_pin = self._small("", "항상 위에 고정", ex.toggle_explorer_pin, "Strip")
-        # 라이트/다크는 앱 안의 설정이라 늘 보이는 버튼 대신 톱니 메뉴 안에 둡니다 (애플 지침: 앱 전용 외관 설정은 앞에 두지 않음)
-        self.btn_gear = self._small("", "환경설정 · 라이트/다크", self._gear_menu, "Strip")
+        self.btn_gear = self._small("", "환경설정", self._gear_menu, "Strip")
+        self.btn_theme = self._small("", "다크 모드로", ex.toggle_app_theme, "Strip")
         self.notice = QLabel("")                         # 탐색기의 알림 글(토스트)이 잠깐 나오는 자리
         self.notice.setObjectName("Muted")
         self.notice.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -213,6 +213,7 @@ class IosExplorerView(QFrame):
         self.btn_win_close = self._small("", "닫기", ex.close, "Strip")
         lay.addWidget(self.btn_pin)
         lay.addWidget(self.btn_gear)
+        lay.addWidget(self.btn_theme)
         lay.addWidget(self.notice, 1)
         lay.addWidget(self.btn_preview)
         lay.addSpacing(10)
@@ -678,12 +679,10 @@ class IosExplorerView(QFrame):
     def _gear_menu(self) -> None:
         from PyQt6.QtWidgets import QMenu
         settings = self.ex.ui_manager.sync_manager.settings
-        dark = modern_style.app_palette(settings)[1]
         menu = QMenu(self)
         menu.setStyleSheet(modern_style.menu_qss(settings))
         menu.addAction("환경설정…", self.ex.ui_manager.toggle_settings)
         menu.addAction("미리보기 숨기기" if self.ex.ios_preview_open() else "미리보기 보기", self.ex.toggle_ios_preview)
-        menu.addAction("라이트 모드로" if dark else "다크 모드로", self.ex.toggle_app_theme)
         ios_menu.dress(menu, settings)
         menu.exec(self.btn_gear.mapToGlobal(self.btn_gear.rect().bottomLeft()))
 
@@ -704,6 +703,7 @@ class IosExplorerView(QFrame):
         fav = self.btn_fav.property("fav") is True
         pairs = ((self.btn_pin, "pin_on" if pinned else "pin", ink if pinned else soft_name),
                  (self.btn_preview, "panel_right", soft_name), (self.btn_gear, "gear", soft_name),
+                 (self.btn_theme, "sun" if dark else "moon", soft_name),      # 누르면 바뀔 모드의 그림
                  (self.btn_code, "code", tint), (self.btn_new, "new", tint),
                  (self.btn_fav, "star_on" if fav else "star", tint if fav else soft_name),
                  (self.btn_bell, "bell", soft_name), (self.btn_more, "more", soft_name),
@@ -714,6 +714,7 @@ class IosExplorerView(QFrame):
             btn.setIcon(ios_icons.icon(name, color, 16))
             btn.setIconSize(QSize(16, 16))
         self.btn_win_max.setToolTip("복원" if self.ex.isMaximized() else "최대화")
+        self.btn_theme.setToolTip("라이트 모드로" if dark else "다크 모드로")
         self.search_icon.setIcon(ios_icons.icon("search", soft_name, 15))
 
     def apply_style(self) -> None:

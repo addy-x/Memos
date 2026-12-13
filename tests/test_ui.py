@@ -1109,6 +1109,47 @@ class DesignStyleTest(UiTestCase):
         self.assertEqual((ex.width(), ex.content_width()), (width, content))
         self.assertTrue(ex.ios_view.preview_col.isVisibleTo(ex))
 
+    def test_ios_explorer_theme_button_switches_light_and_dark_at_once(self) -> None:
+        from PyQt6.QtWidgets import QMenu
+        self.sm.settings.update(ui_style="ios", app_theme="white")
+        memo = self.open_window("memo-0000")
+        ex = self.explorer()
+        self.ui.toggle_settings()
+        view, light = ex.ios_view, ex.settings_panel.styleSheet()
+        self.assertTrue(view.btn_theme.isVisibleTo(ex))
+        for theme, tip in (("dark", "라이트 모드로"), ("white", "다크 모드로")):
+            view.btn_theme.click()
+            self.assertEqual((self.sm.settings["app_theme"], view.btn_theme.toolTip()), (theme, tip))
+            self.assertEqual(memo.is_dark_bg(), theme == "dark")                     # 열린 메모도 함께
+            self.assertEqual(ex.settings_panel.styleSheet() == light, theme == "white")     # 펼쳐 둔 환경설정도 함께
+        shown = []
+        with mock.patch.object(QMenu, "exec", lambda menu, *a: shown.extend(a.text() for a in menu.actions())):
+            view.btn_gear.click()
+        self.assertEqual(shown, ["환경설정…", "미리보기 숨기기"])                       # 톱니 메뉴에는 이제 없음
+
+    def test_progress_pill_follows_light_and_dark(self) -> None:
+        self.sm.settings.update(ui_style="ios", app_theme="white")
+        w = self.open_window("memo-0000")
+        w.memo_data["bg_color"] = "#FEF9C3"
+        w.text_edit.setPlainText("☑ 하나\n☐ 둘")
+        w.apply_look()
+        w.toggle_rollup()
+        light = w.lbl_progress.styleSheet()
+        for theme in ("dark", "white"):
+            self.sm.settings["app_theme"] = theme
+            w.apply_look()
+            self.assertIn(f"color: {w._memo_theme_palette()['text']};", w.lbl_progress.styleSheet())
+            self.assertEqual(w.lbl_progress.styleSheet() == light, theme == "white")
+
+    def test_ios_rolled_memo_closes_with_its_button(self) -> None:
+        self.sm.settings["ui_style"] = "ios_mono"
+        w = self.open_window("memo-0000")
+        w.apply_look()
+        w.toggle_rollup()
+        w.btn_close.click()
+        self.assertFalse(w.isVisible())
+        self.assertTrue(w.memo_data["is_rolled_up"])                                 # 다시 열면 접힌 채
+
     def test_ios_preview_toggled_while_maximized_is_applied_on_restore(self) -> None:
         self.sm.settings["ui_style"] = "ios"
         ex = self.explorer()
