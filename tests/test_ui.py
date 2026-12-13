@@ -1057,14 +1057,14 @@ class DesignStyleTest(UiTestCase):
         self.assertNotRegex(modern_style.popup_qss(self.sm.settings), r"border-radius: [1-9]")
         q.hide()
 
-    def test_ios_explorer_uses_three_columns(self) -> None:
+    def test_ios_explorer_replaces_the_classic_screen(self) -> None:
         ex = self.explorer()
         width, content = ex.width(), ex.content_width()
         self.assertIsNone(ex.ios_view)
         self.sm.settings["ui_style"] = "ios"
         ex.apply_theme_style()
         view = ex.ios_view
-        self.assertTrue(view.isVisibleTo(ex) and not ex.classic_box.isVisibleTo(ex))   # 본래 화면 대신 3단 화면
+        self.assertTrue(view.isVisibleTo(ex) and not ex.classic_box.isVisibleTo(ex))   # 본래 화면 대신 iOS 화면
         self.assertEqual((ex.width(), ex.content_width()), (width, content))           # 창 크기는 그대로
         self.assertFalse(ex.folder_list.isVisibleTo(ex))
         memos = [view.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(view.list.count())]
@@ -1096,7 +1096,7 @@ class DesignStyleTest(UiTestCase):
         self.assertFalse(self.sm.settings["ios_preview_open"])
         _app.processEvents()
         self.assertEqual(ex.geometry(), size)                                                       # 창은 그대로
-        self.assertEqual(view.list_col.geometry().right(), view.width() - 1)                        # 빈자리는 목록이 씀
+        self.assertEqual(view.list_col.geometry().bottom(), view.height() - 1)                      # 빈자리는 목록이 씀
         for button in (view.btn_win_min, view.btn_win_max, view.btn_win_close, view.btn_preview):
             self.assertTrue(button.isVisibleTo(ex))                                                 # 창 버튼은 맨 위 줄에 그대로
         ex.show_toast("📌 화면 고정 켜짐")
@@ -1241,20 +1241,91 @@ class DesignStyleTest(UiTestCase):
         _app.processEvents()
         self.assertEqual(ex.size(), size)
 
-    def test_ios_three_columns_fit_in_the_narrowest_window(self) -> None:
-        self.sm.settings.update(ui_style="ios", ios_preview_open=True)
+    def test_ios_sidebar_sections_fold_and_stay_folded(self) -> None:
+        self.sm.settings["ui_style"] = "ios"
+        ex = self.explorer()
+
+        def keys() -> list:
+            nav = ex.ios_view.nav
+            return [nav.item(i).data(Qt.ItemDataRole.UserRole) for i in range(nav.count())]
+
+        def press(key: str) -> None:
+            nav = ex.ios_view.nav
+            nav.itemClicked.emit(nav.item(keys().index(key)))
+
+        full = keys()
+        self.assertIn("tag:#tag0", full)
+        press("fold:태그")
+        self.assertEqual(keys(), [k for k in full if not k.startswith("tag:")])
+        press("fold:폴더")
+        self.assertEqual(keys(), ["all", "fav", "reminder", "fold:폴더", "fold:태그"])
+        self.assertEqual(ex.ios_view.nav.currentItem().data(Qt.ItemDataRole.UserRole), "all")        # 고른 것은 그대로
+        ex.close()
+        self.ui.explorer_window = None
+        ex = self.explorer()                                                        # 다시 열어도 접힌 채
+        self.assertEqual(len(keys()), 5)
+        press("fold:폴더")
+        press("fold:태그")
+        self.assertEqual(keys(), full)
+
+    def test_ios_sidebar_search_finds_folders_and_tags(self) -> None:
+        self.sm.settings.update(ui_style="ios", folders=["업무/회의록", "개인"], ios_nav_folded=["폴더", "태그"])
+        self.sm.save_memo_locally({"id": "memo-tags", "title": "g", "folder": "개인", "content": "#회의 #여행"})
+        ex = self.explorer()
+        view = ex.ios_view
+
+        def keys() -> list:
+            return [view.nav.item(i).data(Qt.ItemDataRole.UserRole) for i in range(view.nav.count())]
+
+        before = keys()
+        view.nav_search.setText("회의")                                              # 접어 둔 것도 찾음
+        self.assertEqual(keys(), ["fold:폴더", "folder:업무/회의록", "fold:태그", "tag:#회의"])
+        view.nav_search.setText("#회의")                                             # '#' 을 붙이면 태그만
+        self.assertEqual(keys(), ["fold:태그", "tag:#회의"])
+        view.nav_search.returnPressed.emit()                                         # Enter: 맨 위의 것을 고름
+        self.assertEqual((view.scope, view.heading.text(), view.count.text()), ("tag", "#회의", "메모 1개"))
+        view.nav_search.setText("없는이름")
+        self.assertEqual(keys(), [None])
+        view.nav_search.clear()
+        self.assertEqual(keys(), before)
+
+    def test_ios_list_header_is_one_row_and_long_names_do_not_push_the_buttons(self) -> None:
+        self.sm.settings.update(ui_style="ios", folders=["아주 긴 폴더 이름 " * 6])
+        ex = self.explorer()
+        ex.resize(ex.MIN_WIDTH, 700)
+        ex.show()
+        view = ex.ios_view
+        for folder in ("all", self.sm.settings["folders"][0].strip()):
+            ex.select_folder(folder)
+            _app.processEvents()
+            spots = [w.geometry() for w in (view.heading, view.count, view.btn_code, view.btn_new)]
+            self.assertTrue(all(a.right() < b.left() for a, b in zip(spots, spots[1:])), folder)
+            self.assertLess(spots[-1].right(), view.list_col.width())
+            self.assertLess(max(s.bottom() for s in spots), view.search.geometry().top())
+
+    def test_ios_preview_opens_below_the_list_without_moving_anything(self) -> None:
+        self.sm.settings.update(ui_style="ios", ios_preview_open=False)
         ex = self.explorer()
         ex.show()
         view = ex.ios_view
-        for width in (1200, 880, 700, ex.MIN_WIDTH):
-            ex.resize(width, ex.height())
-            self.assertEqual(ex.width(), width)
+        for size in ((1200, 900), (880, 700), (ex.MIN_WIDTH, ex.MIN_HEIGHT)):
+            ex.resize(*size)
             _app.processEvents()
-            middle, right = view.list_col.geometry(), view.preview_col.geometry()
-            self.assertEqual((middle.left(), right.left()), (view.side_col.width(), middle.right() + 1), width)
-            self.assertEqual(right.right(), view.width() - 1, width)                      # 잘리거나 겹치지 않음
+            self.assertEqual((ex.width(), ex.height()), size)
+            nav, before = view.nav.geometry(), view.list_col.geometry()
+            view.btn_preview.click()
+            _app.processEvents()
+            top, below = view.list_col.geometry(), view.preview_col.geometry()
+            self.assertEqual(view.nav.geometry(), nav, size)                              # 사이드바는 그대로
+            self.assertEqual((top.topLeft(), top.width()), (before.topLeft(), before.width()), size)     # 목록의 자리와 너비도
+            self.assertEqual((below.left(), below.top(), below.width()), (top.left(), top.bottom() + 1, top.width()), size)
+            self.assertEqual(below.bottom(), view.height() - 1, size)                     # 잘리거나 겹치지 않음
             for col in (view.list_col, view.preview_col):
-                self.assertLessEqual(col.minimumSizeHint().width(), col.width(), width)
+                self.assertLessEqual(col.minimumSizeHint().width(), col.width(), size)
+                self.assertLessEqual(col.minimumSizeHint().height(), col.height(), size)
+            view.btn_preview.click()
+            _app.processEvents()
+            self.assertEqual((ex.width(), ex.height(), view.list_col.geometry()), (*size, before), size)
 
     def test_ios_reminder_panel_calendar_follows_the_memo_color(self) -> None:
         from ui.reminder_ui import ReminderForm

@@ -1,18 +1,17 @@
-"""iOS 디자인의 메모 탐색기 화면 (iPad 메모 앱처럼 3단).
+"""iOS 디자인의 메모 탐색기 화면 (왼쪽에 사이드바, 오른쪽에 목록과 그 아래 미리보기).
 
-  ┌ 창 줄: 고정 · 환경설정 ────── (알림 글) ────── 미리보기 켜고 끄기 │ ─ □ ✕ ┐
-  ├ 사이드바 ─────┬ 목록 ───────────────┬ 미리보기 ──────────────────┤
-  │               │ 전체 메모        ✎  │           ☆  🔔  ⋯  [메모 열기] │
-  │ 전체 메모  128 │ 메모 128개          │      2026년 12월 10일 · 개인     │
-  │ 즐겨찾기     6 │ [ 검색           ]  │ 주말 장보기                    │
-  │ 알림 예정    4 │ (최근 수정|제목|폴더)│ ◉ 우유 2팩                     │
-  │ 폴더           │ 즐겨찾기            │ ○ 두부 · 대파                  │
-  │  개인       41 │  주말 장보기   2/5  │                               │
-  │ 태그           │  오후 2:14 우유 …   │                               │
-  │  마트        3 │ 오늘 …              │                               │
-  │  회의        8 │                     │                               │
-  │ 휴지통       5 │                     │                               │
-  └───────────────┴─────────────────────┴───────────────────────────────┘
+  ┌ 창 줄: 고정 · 환경설정 · 라이트/다크 ── (알림 글) ── 미리보기 켜고 끄기 │ ─ □ ✕ ┐
+  ├ 사이드바 ─────┬ 목록 ─────────────────────────────────────────┤
+  │ [ 찾기       ] │ 전체 메모  메모 128개                    </>  ✎ │
+  │ 전체 메모  128 │ [ 검색                                       ] │
+  │ 폴더         ⌄ │ (   최근 수정   |     제목     |     폴더     ) │
+  │  개인       41 │  주말 장보기                               2/5 │
+  │ 태그         ⌄ │  오후 2:14 우유 …                              │
+  │  마트        3 ├ 미리보기 ─────────────────────────────────────┤
+  │  회의        8 │ 2026년 12월 10일 · 개인   ☆  🔔  ⋯  [메모 열기] │
+  │                │ 주말 장보기                                    │
+  │ 휴지통       5 │ ◉ 우유 2팩   ○ 두부 · 대파                     │
+  └───────────────┴───────────────────────────────────────────────┘
 
 디자인 스타일이 iOS(컬러·흑백)일 때 탐색기의 원래 화면(표·버튼 줄) 대신 이 화면을 보여 줍니다.
 목록을 거르고 읽는 일(폴더·검색·휴지통)과 메모에 하는 일(삭제·즐겨찾기·알림·이름 바꾸기 등)은
@@ -194,12 +193,10 @@ class _Chips(QWidget):
 
 
 class IosExplorerView(QFrame):
-    """탐색기 안에 들어가는 iOS 3단 화면."""
+    """탐색기 안에 들어가는 iOS 화면."""
 
     SIDEBAR_W = 230
-    SIDEBAR_NARROW_W = 170        # 좁은 창(NARROW_W 미만)에서 미리보기까지 켰을 때의 사이드바
-    NARROW_W, TIGHT_W = 800, 640  # TIGHT_W 보다도 좁으면 미리보기를 켠 동안 사이드바를 접음
-    LIST_W = 340                  # 미리보기를 켰을 때 목록의 가장 넓은 너비 (좁은 창에서는 미리보기와 나눠 씀)
+    LIST_MIN_H, PREVIEW_MIN_H = 200, 155      # 낮은 창에서 목록(머리·검색·정렬)과 미리보기가 적어도 갖는 높이
     STRIP_H = 40
 
     def __init__(self, ex: Any) -> None:
@@ -209,7 +206,6 @@ class IosExplorerView(QFrame):
         self.scope = "all"            # all / fav / reminder / tag
         self.tag = ""
         self._tag_cache: Dict[str, List[str]] = {}       # 본문 → 태그. 본문이 그대로면 다시 찾지 않음
-        self._preview_shown = True
         self.sort = "updated"         # updated / title / folder
         self.memo: Optional[Dict[str, Any]] = None
         outer = QVBoxLayout(self)
@@ -220,8 +216,11 @@ class IosExplorerView(QFrame):
         columns.setSpacing(0)
         self.list_col, self.preview_col = self._build_list(), self._build_preview()
         columns.addWidget(self._build_sidebar())
-        columns.addWidget(self.list_col)
-        columns.addWidget(self.preview_col, 1)
+        right = QVBoxLayout()                            # 목록 아래에서 미리보기가 열림: 사이드바와 목록의 자리·너비는 그대로
+        right.setSpacing(0)
+        right.addWidget(self.list_col, 1)
+        right.addWidget(self.preview_col)
+        columns.addLayout(right, 1)
         outer.addLayout(columns, 1)
 
     # ── 만들기 ───────────────────────────────────────────────────────────────
@@ -271,43 +270,42 @@ class IosExplorerView(QFrame):
         super().mouseDoubleClickEvent(e)
 
     def show_preview(self, opening: bool) -> None:
-        """미리보기 칸을 보이거나 숨깁니다. 창 크기는 그대로이고, 숨기면 그 자리를 목록이 씁니다."""
-        self._preview_shown = opening
+        """미리보기 칸을 보이거나 숨깁니다. 창 크기는 그대로이고, 숨기면 목록이 그 자리까지 길어집니다."""
         self.preview_col.setVisible(opening)
-        self._fit_columns()
+        self._fit_preview()
         self.btn_preview.setToolTip("미리보기 숨기기" if opening else "미리보기 보기")
+        if opening and self.list.currentItem() is not None:         # 줄어든 목록에서도 고른 메모가 보이게
+            self.layout().activate()
+            self.list.scrollToItem(self.list.currentItem())
 
-    def _fit_columns(self) -> None:
-        """지금 너비를 사이드바 · 목록 · 미리보기가 나눠 씁니다."""
-        if self._preview_shown:
-            width = self.width()
-            side = self.SIDEBAR_W if width >= self.NARROW_W else self.SIDEBAR_NARROW_W if width >= self.TIGHT_W else 0
-            self.list_col.setFixedWidth(max(0, min(self.LIST_W, (width - side) * 45 // 100)))
-        else:
-            side = self.SIDEBAR_W
-            self.list_col.setMinimumWidth(0)
-            self.list_col.setMaximumWidth(16777215)
-        self.side_col.setFixedWidth(side)
-        if self.list_col.property("leftEdge") != (side == 0):      # 사이드바를 접으면 목록이 창의 왼쪽 끝이 됨
-            self.list_col.setProperty("leftEdge", side == 0)
-            self.list_col.style().unpolish(self.list_col)
-            self.list_col.style().polish(self.list_col)
+    def _fit_preview(self) -> None:
+        """미리보기의 높이: 목록과 나눠 쓰는 높이의 42%. 낮은 창에서는 목록의 머리 부분부터 지킵니다."""
+        room = self.height() - self.STRIP_H
+        self.preview_col.setFixedHeight(max(self.PREVIEW_MIN_H, min(room * 42 // 100, room - self.LIST_MIN_H)))
 
     def minimumSizeHint(self) -> QSize:
-        """칸 너비는 창에 맞춰 나누므로, 지금 나눠 둔 너비 때문에 창이 밀려 커지지 않게 합니다."""
-        return QSize(0, super().minimumSizeHint().height())
+        """미리보기를 켜고 꺼도 창의 최소 크기가 달라지지 않게, 창이 정한 최소 크기(MIN_WIDTH·MIN_HEIGHT)에 맡깁니다."""
+        return QSize(0, 0)
 
     def resizeEvent(self, e: Any) -> None:
         super().resizeEvent(e)
-        self._fit_columns()
+        self._fit_preview()
 
     def _build_sidebar(self) -> QWidget:
         side = QFrame()
         side.setObjectName("IosSidebar")
-        self.side_col = side                             # 너비는 _fit_columns 에서
+        side.setFixedWidth(self.SIDEBAR_W)
         lay = QVBoxLayout(side)
         lay.setContentsMargins(14, 14, 10, 14)
         lay.setSpacing(6)
+        self.nav_search = QLineEdit()
+        self.nav_search.setObjectName("IosSearch")
+        self.nav_search.setPlaceholderText("폴더·태그 찾기")
+        self.nav_search_icon = self.nav_search.addAction(QIcon(), QLineEdit.ActionPosition.LeadingPosition)
+        self.nav_search.setClearButtonEnabled(True)
+        self.nav_search.textChanged.connect(lambda: self._refill_nav())
+        self.nav_search.returnPressed.connect(self._pick_first_found)
+        lay.addWidget(self.nav_search)
         self.nav = QListWidget()
         self.nav.setObjectName("IosNav")
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -327,22 +325,24 @@ class IosExplorerView(QFrame):
         col = QFrame()
         col.setObjectName("IosListCol")
         lay = QVBoxLayout(col)
-        lay.setContentsMargins(16, 14, 16, 10)
+        lay.setContentsMargins(16, 10, 16, 10)
         lay.setSpacing(8)
-        top = QHBoxLayout()
-        top.addStretch()
+        top = QHBoxLayout()                              # 제목 · 개수 · 새 메모 버튼을 한 줄에
+        top.setSpacing(8)
+        self.heading = QLabel("")
+        self.heading.setObjectName("Heading")
+        self.heading.setMinimumWidth(1)                  # 긴 폴더 이름은 버튼을 밀지 않고 잘림
+        top.addWidget(self.heading)
+        self.count = QLabel("")
+        self.count.setObjectName("Muted")
+        self.count.setContentsMargins(0, 6, 0, 0)        # 큰 제목의 글자 밑줄에 맞춤
+        top.addWidget(self.count)
+        top.addStretch(1)
         self.btn_code = self._small("", "새 코드 메모", self.ex.ui_manager.create_code_memo)
         self.btn_new = self._small("", "새 메모", self.ex.ui_manager.create_empty_memo)
         top.addWidget(self.btn_code)
         top.addWidget(self.btn_new)
         lay.addLayout(top)
-        self.heading = QLabel("")
-        self.heading.setObjectName("Heading")
-        self.heading.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        lay.addWidget(self.heading)
-        self.count = QLabel("")
-        self.count.setObjectName("Muted")
-        lay.addWidget(self.count)
         self.search = QLineEdit()
         self.search.setObjectName("IosSearch")
         self.search.setPlaceholderText("검색")
@@ -373,6 +373,7 @@ class IosExplorerView(QFrame):
         self.list.itemDoubleClicked.connect(lambda item: self.open_memo())
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._row_menu)
+        self.list.setMinimumHeight(40)                   # 낮은 창에서는 목록·본문 칸부터 줄임 (둘 다 스크롤됨)
         lay.addWidget(self.list, 1)
         return col
 
@@ -380,11 +381,14 @@ class IosExplorerView(QFrame):
         col = QFrame()
         col.setObjectName("IosPreviewCol")
         lay = QVBoxLayout(col)
-        lay.setContentsMargins(28, 14, 16, 16)
+        lay.setContentsMargins(28, 12, 16, 14)
         lay.setSpacing(8)
         top = QHBoxLayout()
         top.setSpacing(8)
-        top.addStretch()
+        self.meta = QLabel("")
+        self.meta.setObjectName("Muted")
+        self.meta.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        top.addWidget(self.meta, 1)
         self.btn_fav = self._small("", "즐겨찾기", lambda: self._act(self.ex.toggle_fav))
         self.btn_bell = self._small("", "알림", lambda: self._act(self.ex.edit_reminder))
         self.btn_more = self._small("", "더 보기", self._more_menu)
@@ -396,12 +400,6 @@ class IosExplorerView(QFrame):
         for b in (self.btn_fav, self.btn_bell, self.btn_more, self.btn_open):
             top.addWidget(b)
         lay.addLayout(top)
-        self.meta = QLabel("")
-        self.meta.setObjectName("Muted")
-        self.meta.setWordWrap(True)
-        self.meta.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lay.addWidget(self.meta)
-        lay.addSpacing(6)
         self.title = QLabel("")
         self.title.setObjectName("BigTitle")
         self.title.setWordWrap(True)
@@ -410,6 +408,7 @@ class IosExplorerView(QFrame):
         self.body.setObjectName("IosBody")
         self.body.setReadOnly(True)
         self.body.setFrameShape(QFrame.Shape.NoFrame)
+        self.body.setMinimumHeight(24)
         lay.addWidget(self.body, 1)
         self.tags = _Chips()
         lay.addWidget(self.tags)
@@ -472,15 +471,9 @@ class IosExplorerView(QFrame):
         settings = ex.ui_manager.sync_manager.settings
         tint = ink if modern_style.app_colors(settings)["neo"] else (modern_style.IOS_ICON_YELLOW_DARK if modern_style.app_palette(settings)[1] else modern_style.IOS_ICON_YELLOW)
 
-        def add(text: str, count: Any, key: str, indent: int = 0, selectable: bool = True, icon: str = "") -> None:
-            item = QListWidgetItem("" if selectable else text)
+        def add(text: str, count: Any, key: str, indent: int = 0, icon: str = "") -> None:
+            item = QListWidgetItem()
             item.setData(MEMO_ROLE, key)
-            if not selectable:
-                item.setFlags(Qt.ItemFlag.NoItemFlags)
-                item.setData(KIND_ROLE, "head")
-                item.setSizeHint(QSize(0, 34))
-                self.nav.addItem(item)
-                return
             row = QWidget()
             row.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             row_l = QHBoxLayout(row)
@@ -504,26 +497,93 @@ class IosExplorerView(QFrame):
             if key == self._nav_key():
                 self.nav.setCurrentItem(item)
 
-        add("전체 메모", len(everything), "all", icon="folder")
-        add("즐겨찾기", sum(1 for m in everything if m.get('is_favorite')), "fav", icon="star")
-        add("알림 예정", sum(1 for m in everything if reminders.normalize(m.get('reminder'))), "reminder", icon="bell")
-        add("폴더", "", "", selectable=False)
-        for path in names:
-            add(folders.leaf(path), counts.get(path, 0), "folder:" + path, indent=folders.depth(path), icon="folder")
-        add("미분류", counts.get(folders.UNFILED, sum(1 for m in everything if not folders.folder_of(m))),
-            "folder:" + folders.UNFILED, icon="folder")
-        add("새 폴더…", "", "new", icon="plus")
+        wanted = self.nav_search.text().strip().casefold()   # 찾는 글자. '#' 으로 시작하면 태그에서만 찾음
+        folded = [] if wanted else self._folded()            # 찾는 동안에는 접어 둔 것도 펼쳐 보임
+        muted = modern_style.ios_muted(ink, modern_style.app_palette(settings)[1])
+
+        def section(text: str, count: int) -> bool:
+            """누르면 접히고 펼쳐지는 묶음 제목. 펼쳐져 있으면 True. (접으면 몇 개인지 보여 줌)"""
+            closed = text in folded
+            item = QListWidgetItem()
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled)                 # 누를 수만 있고 고른 것으로 표시되지 않음
+            item.setData(MEMO_ROLE, "fold:" + text)
+            item.setToolTip(f"{text} {'펼치기' if closed else '접기'}")
+            row = QWidget()
+            row.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            row_l = QHBoxLayout(row)
+            row_l.setContentsMargins(10, 0, 10, 0)
+            name = QLabel(f"{text}  {count}" if closed else text)
+            name.setStyleSheet(f"color: {muted}; font-size: 9pt;")
+            row_l.addWidget(name, 1)
+            mark = QLabel()
+            mark.setPixmap(ios_icons.pixmap("chev_right" if closed else "down", muted, 14))
+            row_l.addWidget(mark)
+            item.setSizeHint(QSize(0, 34))
+            self.nav.addItem(item)
+            self.nav.setItemWidget(item, row)
+            return not closed
+
         tags = Counter(t for m in everything for t in set(self._tags_of(m)))
         alive = {m.get('content') for m in everything if isinstance(m.get('content'), str)}
         self._tag_cache = {text: found for text, found in self._tag_cache.items() if text in alive}
-        if tags:
-            add("태그", "", "", selectable=False)
+        if wanted:
+            hits = [] if wanted.startswith("#") else [f for f in names if wanted in f.casefold()]
+            tag_hits = [t for t in sorted(tags) if wanted.lstrip("#") in t.casefold()]
+            if hits and section("폴더", len(hits)):
+                for path in hits:
+                    add(path, counts.get(path, 0), "folder:" + path, icon="folder")      # 어디 있는 폴더인지 온전한 이름으로
+            if tag_hits and section("태그", len(tag_hits)):
+                for tag in tag_hits:
+                    add(tag, tags[tag], "tag:#" + tag, icon="tag")
+            if not hits and not tag_hits:
+                none = QListWidgetItem("맞는 폴더나 태그가 없어요")
+                none.setFlags(Qt.ItemFlag.NoItemFlags)
+                none.setSizeHint(QSize(0, 34))
+                self.nav.addItem(none)
+            self._show_trash_button(tint)
+            return
+        add("전체 메모", len(everything), "all", icon="folder")
+        add("즐겨찾기", sum(1 for m in everything if m.get('is_favorite')), "fav", icon="star")
+        add("알림 예정", sum(1 for m in everything if reminders.normalize(m.get('reminder'))), "reminder", icon="bell")
+        if section("폴더", len(names)):
+            for path in names:
+                add(folders.leaf(path), counts.get(path, 0), "folder:" + path, indent=folders.depth(path), icon="folder")
+            add("미분류", counts.get(folders.UNFILED, sum(1 for m in everything if not folders.folder_of(m))),
+                "folder:" + folders.UNFILED, icon="folder")
+            add("새 폴더…", "", "new", icon="plus")
+        if tags and section("태그", len(tags)):
             for tag in sorted(tags):
                 add(tag, tags[tag], "tag:#" + tag, icon="tag")
+        self.nav.doItemsLayout()
         self.nav.verticalScrollBar().setValue(scrolled)         # 다시 그려도 보던 자리 그대로
+        self._show_trash_button(tint)
+
+    def _show_trash_button(self, tint: str) -> None:
+        ex = self.ex
         trash = len(ex.ui_manager.sync_manager.load_trash_memos())
         self.btn_trash.setIcon(ios_icons.icon("restore" if ex.is_trash_mode else "trash", tint, 16))
         self.btn_trash.setText(f"  {'목록으로 돌아가기' if ex.is_trash_mode else '휴지통'}\t{trash if not ex.is_trash_mode else ''}")
+
+    def _folded(self) -> List[str]:
+        """접어 둔 묶음 제목들 ('폴더', '태그'). PC마다 기억합니다."""
+        saved = self.ex.ui_manager.sync_manager.settings.get('ios_nav_folded')
+        return list(saved) if isinstance(saved, list) else []
+
+    def _toggle_fold(self, name: str) -> None:
+        folded = self._folded()
+        sm = self.ex.ui_manager.sync_manager
+        sm.save_settings({'ios_nav_folded': [n for n in folded if n != name] if name in folded else folded + [name]})
+        self._refill_nav()
+
+    def _refill_nav(self) -> None:
+        self._fill_nav(self.ex.ui_manager.sync_manager.load_local_memos())
+
+    def _pick_first_found(self) -> None:
+        """찾는 칸에서 Enter: 맨 위에 나온 폴더나 태그를 고릅니다."""
+        for i in range(self.nav.count()):
+            if str(self.nav.item(i).data(MEMO_ROLE) or "").startswith(("folder:", "tag:")):
+                self._on_nav(self.nav.item(i))
+                return
 
     def _tags_of(self, m: Dict[str, Any]) -> List[str]:
         """메모의 태그. 암호 메모와 코드 메모('#include' 같은 것)에서는 찾지 않습니다."""
@@ -626,6 +686,9 @@ class IosExplorerView(QFrame):
     def _on_nav(self, item: QListWidgetItem) -> None:
         key = item.data(MEMO_ROLE) or ""
         if not key:
+            return
+        if key.startswith("fold:"):
+            self._toggle_fold(key[len("fold:"):])
             return
         if self.ex.is_trash_mode:
             self._toggle_trash()
@@ -741,7 +804,7 @@ class IosExplorerView(QFrame):
         pinned = bool(getattr(self.ex, 'is_pinned', False))
         fav = self.btn_fav.property("fav") is True
         pairs = ((self.btn_pin, "pin_on" if pinned else "pin", ink if pinned else soft_name),
-                 (self.btn_preview, "panel_right", soft_name), (self.btn_gear, "gear", soft_name),
+                 (self.btn_preview, "panel_bottom", soft_name), (self.btn_gear, "gear", soft_name),
                  (self.btn_theme, "sun" if dark else "moon", soft_name),      # 누르면 바뀔 모드의 그림
                  (self.btn_code, "code", tint), (self.btn_new, "new", tint),
                  (self.btn_fav, "star_on" if fav else "star", tint if fav else soft_name),
@@ -754,7 +817,8 @@ class IosExplorerView(QFrame):
             btn.setIconSize(QSize(16, 16))
         self.btn_win_max.setToolTip("복원" if self.ex.isMaximized() else "최대화")
         self.btn_theme.setToolTip("라이트 모드로" if dark else "다크 모드로")
-        self.search_icon.setIcon(ios_icons.icon("search", soft_name, 15))
+        for action in (self.search_icon, self.nav_search_icon):
+            action.setIcon(ios_icons.icon("search", soft_name, 15))
 
     def apply_style(self) -> None:
         settings = self.ex.ui_manager.sync_manager.settings
@@ -769,8 +833,8 @@ class IosExplorerView(QFrame):
         line = modern_style.rgba(ink, 0.10)
         font = modern_style.UI_FONT
         card = pal['card']
-        # 미리보기를 숨기면 목록이 창의 오른쪽 끝이 됨
-        list_edge = f"border-right: 1px solid {line};" if self.ex.ios_preview_open() else "border-bottom-right-radius: 14px;"
+        # 미리보기를 숨기면 목록이 창의 아래쪽 끝이 됨
+        list_edge = f"border-bottom: 1px solid {line};" if self.ex.ios_preview_open() else "border-bottom-right-radius: 14px;"
         chip = modern_style.rgba(ink, 0.10) if mono else modern_style.rgba(NOTES_YELLOW, 0.40)
         self.setStyleSheet(f"""
             QFrame#IosExplorer {{ background: transparent; }}
@@ -782,14 +846,13 @@ class IosExplorerView(QFrame):
             QPushButton#Strip {{ background: transparent; border: none; border-radius: 7px; }}
             QPushButton#Strip:hover {{ background: {modern_style.rgba(ink, 0.10)}; }}
             QFrame#IosListCol {{ background: {card}; {list_edge} }}
-            QFrame#IosListCol[leftEdge="true"] {{ border-bottom-left-radius: 14px; }}
             QFrame#IosPreviewCol {{ background: {card}; border-bottom-right-radius: 14px; }}
             QPushButton#Round {{ background: {modern_style.rgba(ink, 0.07)}; color: {ink}; border: none; border-radius: 15px;
                 font-size: 11pt; font-family: {font}; }}
             QPushButton#Round:hover {{ background: {modern_style.rgba(ink, 0.14)}; }}
             QPushButton#Round:disabled {{ color: {modern_style.rgba(ink, 0.3)}; }}
             QPushButton#Primary {{ background: {c['strong']}; color: {c['on_strong']}; border: none; border-radius: 15px;
-                padding: 0 16px; font-weight: 700; font-family: {font}; }}
+                padding: 0 16px; font-weight: 700; font-size: 10pt; font-family: {font}; }}
             QPushButton#Primary:disabled {{ background: {modern_style.rgba(ink, 0.15)}; }}
             QListWidget#IosNav, QListWidget#IosList {{ background: transparent; border: none; outline: none; color: {ink};
                 font-family: {font}; font-size: 10pt; }}
@@ -808,7 +871,6 @@ class IosExplorerView(QFrame):
                 font-size: 9pt; font-weight: 700; }}
             QLabel#BigTitle {{ font-size: 20pt; font-weight: 800; }}
             QLabel#Muted {{ color: {muted}; font-size: 9pt; }}
-            QLabel#NavHead {{ color: {muted}; font-size: 9pt; }}
             QLineEdit#IosSearch {{ background: {modern_style.rgba(ink, 0.07)}; border: none; border-radius: 10px; padding: 7px 10px;
                 color: {ink}; font-family: {font}; font-size: 10pt; }}
             QFrame#Segment {{ background: {modern_style.rgba(ink, 0.07)}; border-radius: 9px; }}

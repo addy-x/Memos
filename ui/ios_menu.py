@@ -31,7 +31,7 @@ RULES: Tuple[Tuple[str, str], ...] = (
     ("한/영", "language"), ("창 펼치기", "down"), ("창 접기", "up"), ("행번호", "list"), ("줄노트", "outdent"),
     ("배경색 없음", "close"), ("형광펜", "highlight"), ("색", "palette"), ("체크리스트", "checklist"), ("투명", "opacity"),
     ("창 최대화", "maximize"), ("창 복원", "unmaximize"), ("복구", "restore"), ("동기화", "cloud"), ("환경설정", "gear"),
-    ("라이트 모드", "sun"), ("다크 모드", "moon"), ("닫기", "close"), ("종료", "power"), ("미리보기", "panel_right"),
+    ("라이트 모드", "sun"), ("다크 모드", "moon"), ("닫기", "close"), ("종료", "power"), ("미리보기", "panel_bottom"),
 )
 
 
