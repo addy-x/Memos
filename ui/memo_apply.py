@@ -61,9 +61,8 @@ class MemoApplyMixin:
         ios = self.is_ios_look()
         rolled = self._is_rolled_up
         capsule = ios and rolled
-        self.btn_close.setVisible(not capsule)
         self.btn_max.setVisible(not ios and not rolled)
-        # 접은 메모는 제목·진행·자물쇠·알림과 펼치기 버튼만. 메뉴는 제목을 오른쪽 클릭해 엽니다.
+        # 접은 메모는 제목·진행·자물쇠·알림과 펼치기·닫기 버튼만. 메뉴는 제목을 오른쪽 클릭해 엽니다.
         self.btn_more.setVisible(ios and not rolled)
         self.btn_pin.setVisible(not capsule)
         self.lbl_alarm.setVisible(capsule and bool(reminders.normalize(self.memo_data.get('reminder'))))
@@ -233,7 +232,7 @@ class MemoApplyMixin:
             btn.setText("")
             btn.setIcon(ios_icons.icon(name, color, size))
             btn.setIconSize(QSize(size, size))
-        ios_style.fold_button(self, rolled)
+        ios_style.bar_buttons(self, rolled)
         self.btn_toggle_sub_fmt.setText("Aa")
         self.lbl_alarm.setText("")
         self.lbl_alarm.setPixmap(ios_icons.pixmap("bell", soft_name, 14))

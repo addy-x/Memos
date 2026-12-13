@@ -1167,9 +1167,14 @@ class DesignStyleTest(UiTestCase):
         self.assertFalse(w.btn_max.isVisibleTo(w) or w.btn_pin.isVisibleTo(w) or w.btn_more.isVisibleTo(w))
         self.assertIn("border-radius: 4px", w.bg.styleSheet())
         self.assertTrue(w.lbl_dot.isVisibleTo(w) and w.lbl_dot.width() == 3)         # 왼쪽의 메모 색 띠
-        self.assertFalse(w.grip.isVisibleTo(w) or w.btn_close.isVisibleTo(w))        # 손잡이가 펼치기 버튼을 덮지 않음
-        self.assertTrue(w.rolled_edge.isVisibleTo(w))
-        self.assertLessEqual(w.btn_min.mapTo(w, QPoint(0, 0)).x() + w.btn_min.width(), w.rolled_edge.x())
+        self.assertFalse(w.grip.isVisibleTo(w))                                      # 손잡이가 버튼을 덮지 않음
+        self.assertTrue(w.rolled_edge.isVisibleTo(w) and w.btn_close.isVisibleTo(w))
+        w.resize(171, w.height())                                                   # 좁게 줄여도 펼치기 · 닫기가 나란히 다 보임
+        _app.processEvents()
+        self.assertEqual(w.width(), 171)
+        fold, close = (b.mapTo(w, QPoint(0, 0)).x() for b in (w.btn_min, w.btn_close))
+        self.assertLessEqual(fold + w.btn_min.width(), close)
+        self.assertLessEqual(close + w.btn_close.width(), w.rolled_edge.x())
         w.toggle_rollup()
         self.assertFalse(w.btn_max.isVisibleTo(w))
         self.assertTrue(w.btn_pin.isVisibleTo(w) and w.btn_more.isVisibleTo(w))

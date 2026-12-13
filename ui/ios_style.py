@@ -19,10 +19,11 @@ def _circle_button(ink: str, fill: str) -> str:
             f"QPushButton:hover {{ background: {rgba(ink, 0.18)}; }}")
 
 
-def fold_button(w: Any, rolled: bool) -> None:
-    """접기/펼치기 버튼. 접은 메모의 낮은 막대에서는 원 바탕 없이 ⌄ 만 둡니다."""
+def bar_buttons(w: Any, rolled: bool) -> None:
+    """접기/펼치기와 닫기 버튼. 접은 메모의 낮은 막대에서는 원 바탕 없이 ⌄ 와 ✕ 만 둡니다."""
     ink = memo_colors(w)["ink"]
-    w.btn_min.setStyleSheet(_circle_button(ink, "transparent" if rolled else rgba(ink, 0.08)))
+    for btn in (w.btn_min, w.btn_close):
+        btn.setStyleSheet(_circle_button(ink, "transparent" if rolled else rgba(ink, 0.08)))
 
 
 def apply_memo(w: Any) -> None:
