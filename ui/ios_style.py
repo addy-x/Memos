@@ -58,10 +58,10 @@ def _glass_capsule(w: Any, ink: str, dark: bool) -> None:
                  f"QPushButton:pressed {{ background: {rgba(ink, 0.18)}; }}")
     for btn in (w.btn_bullet, w.btn_indent, w.btn_toggle_sub_fmt, w.btn_fmt_bell, w.btn_fmt_lock, w.btn_fmt_more):
         btn.setStyleSheet(round_btn)
-    # 커서가 체크리스트 줄에 있으면 체크 버튼을 옅게 칠해 '지금 켜져 있음'을 보여 줌 (컬러는 노랑, 흑백은 회색)
+    # 커서가 체크리스트 줄에 있으면 체크 버튼을 옅게 칠해 '지금 켜져 있음'을 보여 줌 (컬러는 강조색, 흑백은 회색)
     from ui import checklist
     on = checklist.box_index(w.text_edit.textCursor().block().text()) >= 0
-    tint = rgba(ink, 0.14) if modern_style.is_ink(w.memo_window_get_settings()) else "rgba(255, 204, 0, 0.45)"
+    tint = rgba(ink, 0.14) if modern_style.is_ink(w.memo_window_get_settings()) else rgba(modern_style.memo_colors(w)["accent"], 0.40)
     w.btn_check.setStyleSheet(round_btn.replace("background: transparent;", f"background: {tint};", 1) if on else round_btn)
 
 

@@ -139,7 +139,7 @@ class MemoMenuMixin:
     def _add_opacity_menu(self, menu: QMenu) -> None:
         """창 투명도 하위 메뉴: 슬라이더와 자주 쓰는 값."""
         opacity_menu = menu.addMenu("창 투명도 조절")
-        accent = modern_style.app_palette(self.memo_window_get_settings())[0]["accent"] if self.is_ios_look() else "#007AFF"
+        accent = modern_style.app_palette(self.memo_window_get_settings())[0]["accent_text"] if self.is_ios_look() else "#007AFF"
         opacity_widget = QWidget()
         opacity_layout = QHBoxLayout(opacity_widget)
         opacity_layout.setContentsMargins(12, 6, 12, 6)

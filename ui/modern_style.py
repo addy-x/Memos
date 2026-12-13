@@ -297,7 +297,7 @@ def popup_qss(settings: Dict[str, Any]) -> str:
     # iOS: 고른 결과는 강조색(흑백은 글자색)을 꽉 채운 둥근 줄, 검색 칸은 테두리 없이 크게 (Spotlight 처럼)
     ios_items = (f"QWidget#ReminderPopup QPushButton {{ border-radius: 12px; padding: 7px 10px; }} "
                  f"QListWidget::item {{ border-left: none; border-radius: 10px; padding: 0; }} "
-                 f"QListWidget::item:selected {{ border-left: none; background: {pal.get('select', on_bg)}; }} "
+                 f"QListWidget::item:selected {{ border-left: none; background: {pal['select']}; }} "
                  f"QWidget#QuickSearch QLineEdit {{ border: none; border-bottom: 1px solid {pal['border']}; border-radius: 0; "
                  f"background: transparent; font-size: 14pt; padding: 8px 4px 12px 4px; }} "
                  f"QWidget#QuickSearch {{ background: transparent; border: none; }}"
@@ -556,6 +556,7 @@ def memo_tone(w: Any) -> tuple:
 # 디자인 스타일(Modern 은 강조색, Neo 는 흑백)에 따른 차이도 여기에서만 가릅니다.
 #   ink       글자색
 #   accent    강조색
+#   accent_text · accent_icon  강조색 글자와 선 아이콘 (밝은 강조색은 바탕에서 읽히게 짙은 색)
 #   bg        바탕색
 #   dark      바탕이 어두운지
 #   neo       Neo 디자인인지
@@ -571,7 +572,8 @@ def memo_colors(w: Any) -> Dict[str, Any]:
     return {
         "ink": ink, "accent": pal['accent'], "bg": bg_color, "dark": dark, "neo": neo,
         "strong": ink if neo else pal['accent'],
-        "on_strong": ("#1C1C1E" if dark else "#FFFFFF") if neo else "#FFFFFF",
+        "on_strong": ("#1C1C1E" if dark else "#FFFFFF") if neo else pal['highlight_text'],
+        "accent_text": pal['accent_text'], "accent_icon": pal['accent_icon'],
         "field": "rgba(0,0,0,0.28)" if dark else "rgba(255,255,255,0.78)",
         "edge": rgba(ink, 0.22) if neo else tint(dark, 0.16 if dark else 0.10),
         "ios": is_ios(w.memo_window_get_settings()),
@@ -585,24 +587,17 @@ def app_colors(settings: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "ink": pal['text'], "accent": pal['accent'], "bg": pal['bg'], "dark": dark, "neo": neo,
         "strong": pal['text'] if neo else pal['accent'],
-        "on_strong": pal['bg'] if neo else pal['highlight_text'] if is_ios(settings) else "white",
+        "on_strong": pal['bg'] if neo else pal['highlight_text'],
         "field": pal['input'] if dark else pal['bg'],
         "edge": pal['text'] if neo else pal['border'],
         "ios": is_ios(settings),
-        "point": pal.get('point', pal['accent']), "point_icon": pal.get('point_icon', pal['accent']),     # iOS 컬러의 포인트 색
-        "check": (pal.get('point', IOS_CHECK), pal.get('point_mark', "#1C1C1E")),      # iOS 컬러의 체크 (채움색, 표시색)
+        "accent_text": pal['accent_text'], "accent_icon": pal['accent_icon'],
     }
-
-
-IOS_CHECK = "#FFCC00"            # iOS(컬러) 체크 표시의 채움색 (iOS 메모 앱의 노랑)
 
 
 def check_colors(colors: Dict[str, Any]) -> Dict[str, Any]:
     """체크 상자에 쓸 색. (CheckMarks 가 받는 형식: 테두리·글자색, 채움색, 체크 표시색, 바탕이 어두운지)"""
-    tick = "#1C1C1E" if colors["neo"] and colors["dark"] else "#FFFFFF"
-    if colors.get("ios") and not colors["neo"]:
-        fill, mark = colors.get("check", (IOS_CHECK, "#1C1C1E"))       # 메모 창은 iOS 메모의 노란 체크, 탐색기는 앱 색 테마의 포인트 색
-        return {"ink": colors["ink"], "fill": fill, "tick": mark, "dark": colors["dark"], "round": True}
+    tick = ("#1C1C1E" if colors["dark"] else "#FFFFFF") if colors["neo"] else colors["on_strong"]
     return {"ink": colors["ink"], "fill": colors["strong"], "tick": tick, "dark": colors["dark"],
             "round": bool(colors.get("ios"))}
 
@@ -704,7 +699,7 @@ def apply_explorer(ex: Any) -> None:
     ghost = button(_tint(is_dark, 0.06), text, _tint(is_dark, 0.12))
     ghost += f"QPushButton:pressed {{ background-color: {_tint(is_dark, 0.18)}; }}"
     danger = button(_rgba(DANGER, 0.10), DANGER, _rgba(DANGER, 0.20))
-    accent_soft = button(_rgba(accent, 0.12), accent, _rgba(accent, 0.22))
+    accent_soft = button(_rgba(accent, 0.12), pal['accent_text'], _rgba(accent, 0.22))
 
     ex.b_new.setStyleSheet(button(accent, on_accent, _rgba(accent, 0.85), pad="6px 14px"))
     for btn in (ex.b_new_code, ex.b_ref, ex.b_sync, ex.b_res):
@@ -735,7 +730,7 @@ def apply_explorer(ex: Any) -> None:
     ex.p_l.setStyleSheet(f"font-weight: 600; margin: 0 14px; font-size: {small}pt; color: {muted}; font-family: {UI_FONT};")
     ex.stat_label.setStyleSheet(f"font-size: {small}pt; font-weight: 500; color: {muted}; font-family: {UI_FONT};")
     ex.toast.setStyleSheet(
-        f"background-color: {_rgba(accent, 0.14)}; color: {accent}; font-weight: 600; font-size: {small}pt; "
+        f"background-color: {_rgba(accent, 0.14)}; color: {pal['accent_text']}; font-weight: 600; font-size: {small}pt; "
         f"border-radius: {r(10)}; padding: 2px 10px; font-family: {UI_FONT};"
     )
     apply_explorer_preview(ex)
@@ -790,7 +785,7 @@ def apply_explorer_folders(ex: Any) -> None:
     accent, text = pal['accent'], pal['text']
     on, off = _segment_qss(ex, pad="4px 12px")
     sub_on = (f"QPushButton {{ padding: 2px 10px; background: {_rgba(accent, 0.14)}; border: 1px solid {_rgba(accent, 0.5)}; "
-              f"border-radius: {r(8)}; color: {accent}; font-weight: 600; font-size: {pt}pt; font-family: {UI_FONT}; }}")
+              f"border-radius: {r(8)}; color: {pal['accent_text']}; font-weight: 600; font-size: {pt}pt; font-family: {UI_FONT}; }}")
     sub_off = (f"QPushButton {{ padding: 2px 10px; background: transparent; border: 1px solid {pal['border']}; "
                f"border-radius: {r(8)}; color: {_muted(is_dark)}; font-weight: 500; font-size: {pt}pt; font-family: {UI_FONT}; }} "
                f"QPushButton:hover {{ color: {text}; border-color: {_tint(is_dark, 0.3)}; }}")
@@ -804,11 +799,11 @@ def apply_explorer_folders(ex: Any) -> None:
     for strip in (ex.folder_tab_strip, ex.folder_subtab_strip):
         strip.btn_prev.setStyleSheet(nav)
         strip.btn_next.setStyleSheet(nav)
-    ex.btn_folder.setIcon(ex.ui_manager.get_theme_icon("folder.svg", is_dark, override_color=accent))
+    ex.btn_folder.setIcon(ex.ui_manager.get_theme_icon("folder.svg", is_dark, override_color=pal['accent_icon']))
     ex.btn_folder.setStyleSheet(f"""
         QPushButton {{
             padding: 0 12px 0 8px; background: {_rgba(accent, 0.12)}; border: 1px solid transparent; border-radius: {r(8)};
-            color: {accent}; font-weight: 700; font-size: {pt}pt; font-family: {UI_FONT}; text-align: left;
+            color: {pal['accent_text']}; font-weight: 700; font-size: {pt}pt; font-family: {UI_FONT}; text-align: left;
         }}
         QPushButton:hover {{ background: {_rgba(accent, 0.22)}; }}
     """)
@@ -819,7 +814,7 @@ def apply_explorer_folders(ex: Any) -> None:
         }}
         QListWidget::item {{ padding: 7px 10px; border: none; }}
         QListWidget::item:hover {{ background: {_tint(is_dark, 0.05)}; }}
-        QListWidget::item:selected {{ background: {_rgba(accent, 0.16)}; color: {accent}; font-weight: 700; }}
+        QListWidget::item:selected {{ background: {_rgba(accent, 0.16)}; color: {pal['accent_text']}; font-weight: 700; }}
         {scrollbars(is_dark)}
     """)
 
@@ -867,12 +862,12 @@ def apply_settings(win: Any) -> None:
             background: {_tint(is_dark, 0.05)}; color: {muted}; border: none; border-radius: {r(8)};
         }}
         QTabBar::tab:hover {{ background: {_tint(is_dark, 0.10)}; color: {text}; }}
-        QTabBar::tab:selected {{ background: {_rgba(accent, 0.14)}; color: {accent}; }}
+        QTabBar::tab:selected {{ background: {_rgba(accent, 0.14)}; color: {pal['accent_text']}; }}
         QGroupBox {{
             font-weight: 600; border: 1px solid {border}; border-radius: {r(12)};
             margin-top: 14px; padding-top: 14px; background: {pal['card']}; color: {text};
         }}
-        QGroupBox::title {{ subcontrol-origin: margin; left: 14px; padding: 0 6px; color: {accent}; font-size: {small}pt; }}
+        QGroupBox::title {{ subcontrol-origin: margin; left: 14px; padding: 0 6px; color: {pal['accent_text']}; font-size: {small}pt; }}
         QGroupBox QWidget {{ background-color: transparent; }}
         QLineEdit, QComboBox, QFontComboBox, QSpinBox, QKeySequenceEdit {{
             padding: 6px 10px; border: 1px solid {border}; border-radius: {r(8)};
@@ -915,7 +910,7 @@ def apply_settings(win: Any) -> None:
         QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent}; image: url({_check_icon(on_accent)}); }}
         QLabel {{ color: {text}; background: transparent; }}
         QLabel[role="hint"] {{ color: {muted}; font-size: {small}pt; }}
-        QLabel[role="value"], QCheckBox[role="value"] {{ color: {accent}; font-weight: 700; }}
+        QLabel[role="value"], QCheckBox[role="value"] {{ color: {pal['accent_text']}; font-weight: 700; }}
         QSlider::groove:horizontal {{ height: 4px; background: {_tint(is_dark, 0.15)}; border-radius: {r(2)}; }}
         QSlider::sub-page:horizontal {{ background: {accent}; border-radius: {r(2)}; }}
         QSlider::handle:horizontal {{ width: 16px; height: 16px; margin: -7px 0; background: {accent}; border-radius: {r(8)}; border: 2px solid {pal['card']}; }}

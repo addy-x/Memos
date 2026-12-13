@@ -42,7 +42,7 @@ class IosContrastTest(unittest.TestCase):
 
     def test_yellow_icon_meets_3_to_1(self) -> None:
         for bg in ("#FFFFFF", "#F2F2F7"):
-            self.assertGreaterEqual(_ratio(QColor(app_palette({"ui_style": "ios"})[0]["point_icon"]), QColor(bg)), 3.0, bg)
+            self.assertGreaterEqual(_ratio(QColor(app_palette({"ui_style": "ios", "light_theme_mode": "yellow"})[0]["accent_icon"]), QColor(bg)), 3.0, bg)
 
     def test_dark_memo_tone_keeps_hue_and_is_dark(self) -> None:
         dark = QColor(modern_style.ios_dark_memo_color("#FEF9C3"))

@@ -69,8 +69,7 @@ class ReminderListPanel(QWidget):
         head = QHBoxLayout()
         if self.ios:
             from ui import ios_icons
-            accent = modern_style.app_colors(settings)["ink"] if modern_style.app_colors(settings)["neo"] else pal['accent']
-            title = QLabel(ios_icons.img_tag("bell", accent, 16) + "&nbsp;예약된 알림")
+            title = QLabel(ios_icons.img_tag("bell", pal['accent_icon'], 16) + "&nbsp;예약된 알림")
             title.setTextFormat(Qt.TextFormat.RichText)
         else:
             title = QLabel("⏰ 예약된 알림")

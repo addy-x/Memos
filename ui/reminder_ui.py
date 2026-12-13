@@ -161,13 +161,14 @@ class RoundCalendar(QCalendarWidget):
     """iOS 디자인의 달력. 칸을 모두 직접 그립니다: 고른 날은 강조색 원, 오늘은 강조색 굵은 글자, 다른 달은 흐리게.
     위 줄은 '2026년 12월' 과 ‹ › 만 둡니다."""
 
-    def __init__(self, accent: str, on_accent: str, ink: str, back: str) -> None:
+    def __init__(self, accent: str, on_accent: str, ink: str, back: str, accent_text: str = "") -> None:
         super().__init__()
         from PyQt6.QtCore import QLocale, QSize
         from PyQt6.QtGui import QTextCharFormat
         from PyQt6.QtWidgets import QToolButton
         from ui import ios_icons
         self.accent, self.on_accent, self.ink, self.back = QColor(accent), QColor(on_accent), QColor(ink), QColor(back)
+        self.accent_text = QColor(accent_text or accent)         # 오늘 날짜와 ‹ › (밝은 강조색은 바탕에서 읽히게 짙은 색)
         self.setLocale(QLocale(QLocale.Language.Korean, QLocale.Country.SouthKorea))
         self.setFirstDayOfWeek(Qt.DayOfWeek.Sunday)
         self.setGridVisible(False)
@@ -189,7 +190,7 @@ class RoundCalendar(QCalendarWidget):
         for name, icon in (("qt_calendar_prevmonth", "chev_left"), ("qt_calendar_nextmonth", "chev_right")):
             btn = self.findChild(QToolButton, name)
             if btn is not None:
-                btn.setIcon(ios_icons.icon(icon, accent, 18))
+                btn.setIcon(ios_icons.icon(icon, self.accent_text.name(), 18))
                 btn.setIconSize(QSize(18, 18))
         # 위 줄 제목: Qt 기본은 '12월 2026' 이라 숨기고 '2026년 12월' 글자를 같은 자리에 둡니다.
         from PyQt6.QtWidgets import QLabel
@@ -229,7 +230,7 @@ class RoundCalendar(QCalendarWidget):
             painter.drawEllipse(circle)
             color = self.on_accent
         elif today:
-            color = self.accent
+            color = self.accent_text
         else:
             color = QColor(self.ink)
             if date.month() != self.monthShown():
@@ -355,7 +356,7 @@ class ReminderForm(QWidget):
         tint = QColor(ink)
         back = QColor(int(back.red() * 0.93 + tint.red() * 0.07), int(back.green() * 0.93 + tint.green() * 0.07),
                       int(back.blue() * 0.93 + tint.blue() * 0.07)).name()
-        self.calendar = RoundCalendar(accent, colors["on_strong"], ink, back)
+        self.calendar = RoundCalendar(accent, colors["on_strong"], ink, back, colors["accent_text"])
         self.calendar.setSelectedDate(self.date.date())
         self.calendar.selectionChanged.connect(lambda: self.date.setDate(self.calendar.selectedDate()))
         self.date.dateChanged.connect(lambda d: self.calendar.setSelectedDate(d) if self.calendar.selectedDate() != d else None)
@@ -772,9 +773,7 @@ class ReminderPopup(QWidget):
         if modern_style.is_ios(settings):                # iOS: 그린 종 아이콘 + 알림
             from ui import ios_icons
             pal, _ = modern_style.app_palette(settings)
-            colors = modern_style.app_colors(settings)
-            accent = colors["ink"] if colors["neo"] else pal['accent']
-            head = QLabel(ios_icons.img_tag("bell", accent, 14) + "&nbsp;알림")
+            head = QLabel(ios_icons.img_tag("bell", pal['accent_icon'], 14) + "&nbsp;알림")
             head.setTextFormat(Qt.TextFormat.RichText)
         else:
             head = QLabel("⏰ 알림")

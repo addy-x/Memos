@@ -194,16 +194,17 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
         """제목 줄의 진행 표시('☐ 3/5', 다 끝내면 '☑ 5/5')를 지금 본문에 맞춥니다. 체크리스트가 없거나 잠긴 메모면 숨깁니다."""
         text = "" if self.is_sealed() else self.text_edit.check_marks.progress_label()
         ios_pill = self.is_ios_look() and bool(text)
-        ink = self._memo_theme_palette()['text']
+        pal = self._memo_theme_palette()
+        ink = pal['text']
         neo = modern_style.app_colors(self.memo_window_get_settings())["neo"]
-        key = (text, ios_pill, self._is_rolled_up, ink, neo)      # 라이트/다크나 메모 색이 바뀌면 색도 다시 입힘
+        key = (text, ios_pill, self._is_rolled_up, ink, neo, pal['accent'])      # 라이트/다크나 메모 색이 바뀌면 색도 다시 입힘
         if key != getattr(self, '_progress_key', None) or self.lbl_progress.isHidden() == bool(text):
             self._progress_key = key
             back = modern_style.rgba(ink, 0.10)
-            if ios_pill:                                  # iOS: 목록 아이콘 + 숫자, 노란 알약 (흑백은 회색)
+            if ios_pill:                                  # iOS: 목록 아이콘 + 숫자, 강조색 알약 (흑백은 회색)
                 from ui import ios_icons
-                # 접은 캡슐은 메모 색 위에 놓이므로 회색, 펼친 메모는 노랑 (흑백은 늘 회색)
-                back = modern_style.rgba(ink, 0.10) if neo or self._is_rolled_up else "rgba(255, 204, 0, 0.45)"
+                # 접은 캡슐은 메모 색 위에 놓이므로 회색, 펼친 메모는 강조색 (흑백은 늘 회색)
+                back = modern_style.rgba(ink, 0.10) if neo or self._is_rolled_up else modern_style.rgba(pal['accent'], 0.40)
                 shown = ios_icons.img_tag("checklist", ink, 13) + "&nbsp;" + text.split(" ", 1)[-1]
                 self.lbl_progress.setTextFormat(Qt.TextFormat.RichText)
             else:

@@ -12,7 +12,7 @@ from core import folders, reminders
 from ui import checklist, glass, ios_icons, modern_style
 from utils.text_utils import clean_plain_text
 
-IOS_TILE = {"check": "#FFCC00", "code": "#8E8E93", "lock": "#8E8E93", "memo": "#34C759"}     # 결과 줄 왼쪽 색 타일
+IOS_TILE = {"code": "#8E8E93", "lock": "#8E8E93", "memo": "#34C759"}     # 결과 줄 왼쪽 색 타일
 NEW_MEMO = "__new_memo__"                       # '빠른 동작: 이 제목으로 새 메모' 줄의 표시
 ROW_H, HEAD_H = 52, 30
 
@@ -54,15 +54,15 @@ class _IosRow(QWidget):
         return "check" if checklist.has_boxes(str(m.get("content", ""))) else "memo"
 
     def _mark(self, text: str, on: bool) -> str:
-        """맞는 글자를 노란 바탕(흑백·고른 줄은 굵은 밑줄)으로."""
+        """맞는 글자를 강조색 바탕(흑백·고른 줄은 굵은 밑줄)으로."""
         out = html.escape(text)
         for w in sorted({w for w in self.query.split() if w}, key=len, reverse=True):
             if self.mono:
                 style = "font-weight:800; text-decoration:underline;"
-            elif on:                                    # 강조색 줄 위에서는 옅은 흰 바탕 (시안처럼)
-                style = "background-color: rgba(255, 255, 255, 0.30); font-weight:700;"
+            elif on:                                    # 강조색 줄 위에서는 옅은 바탕 (시안처럼)
+                style = f"background-color: {modern_style.rgba(self.pal['highlight_text'], 0.30)}; font-weight:700;"
             else:
-                style = "background-color: rgba(255, 204, 0, 0.55);"
+                style = f"background-color: {modern_style.rgba(self.pal['accent'], 0.30)};"
             out = re.sub(re.escape(html.escape(w)), lambda mt: f"<span style='{style}'>{mt.group(0)}</span>", out, flags=re.I)
         return out
 
@@ -76,7 +76,7 @@ class _IosRow(QWidget):
         if self.mono:
             tile_bg, tile_ink = (modern_style.rgba(text, 0.18), text)
         else:
-            tile_bg, tile_ink = IOS_TILE[kind], ("#1C1C1E" if kind == "check" else "#FFFFFF")
+            tile_bg, tile_ink = IOS_TILE.get(kind, pal['accent']), (pal['highlight_text'] if kind == "check" else "#FFFFFF")
         icon = {"check": "checklist", "code": "code", "lock": "lock", "memo": "bullet"}[kind]
         self.tile.setPixmap(ios_icons.pixmap(icon, tile_ink, 17))
         self.tile.setStyleSheet(f"background: {tile_bg}; border-radius: 8px;")
@@ -115,7 +115,7 @@ class _IosActionRow(QWidget):
     def set_selected(self, on: bool) -> None:
         pal = self.pal
         text = pal['highlight_text'] if on and not self.mono else (pal['bg'] if on else pal['text'])
-        ink = text if (on or self.mono) else pal.get('point_icon', pal['accent'])
+        ink = text if (on or self.mono) else pal['accent_icon']
         self.tile.setPixmap(ios_icons.pixmap("new", ink, 18))
         self.tile.setStyleSheet(f"background: {modern_style.rgba(text, 0.10)}; border-radius: 8px;")
         q = html.escape(self.query.strip())

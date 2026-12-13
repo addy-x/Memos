@@ -926,7 +926,7 @@ class UIManager:
 
             # 원본 스타일을 호출 시점에 스냅샷
             original_style = target_win.bg.styleSheet()
-            flash_style = original_style + " QWidget#MemoBackground { border: 3px solid #007AFF; }"
+            flash_style = original_style + " QWidget#MemoBackground { border: 3px solid " + target_win._memo_theme_palette()['accent'] + "; }"
 
             def _apply_flash():
                 if target_win.isVisible():

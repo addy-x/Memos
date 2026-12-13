@@ -6,6 +6,8 @@ from typing import Any
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QPushButton, QLineEdit, QLabel
 from PyQt6.QtGui import QColor, QTextCursor, QPalette, QTextDocument
 
+from ui import modern_style
+
 
 class MemoFindMixin:
     """메모 창의 찾기·바꾸기."""
@@ -73,8 +75,8 @@ class MemoFindMixin:
             return
 
         p = self.text_edit.palette()
-        p.setColor(QPalette.ColorRole.Highlight, QColor("#007AFF"))
-        p.setColor(QPalette.ColorRole.HighlightedText, QColor("#FFFFFF"))
+        p.setColor(QPalette.ColorRole.Highlight, QColor(modern_style.memo_colors(self)["strong"]))
+        p.setColor(QPalette.ColorRole.HighlightedText, QColor(modern_style.memo_colors(self)["on_strong"]))
         self.text_edit.setPalette(p)
 
         if backward:

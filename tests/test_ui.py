@@ -1305,32 +1305,57 @@ class DesignStyleTest(UiTestCase):
 
     def test_ios_colors_follow_the_color_theme(self) -> None:
         from ui.themes import DARK_THEMES, LIGHT_THEMES, app_palette, contrast
-        for mode, key, themes, plain in (("white", "light_theme_mode", LIGHT_THEMES, "white"), ("dark", "dark_theme_mode", DARK_THEMES, "dark")):
+        for mode, key, themes in (("white", "light_theme_mode", LIGHT_THEMES), ("dark", "dark_theme_mode", DARK_THEMES)):
             for name, theme in themes.items():
                 pal, _ = app_palette({"ui_style": "ios", "app_theme": mode, key: name})
-                self.assertEqual(pal["point"], "#FFCC00" if name == plain else theme["accent"], name)     # 기본 테마만 노랑
+                self.assertEqual(pal["accent"], theme["accent"], name)
+                self.assertGreaterEqual(contrast(pal["accent_text"], pal["card"]), 3.0, name)
                 for ground in (pal["bg"], pal["card"]):
-                    self.assertGreaterEqual(contrast(pal["point_icon"], ground), 3.0, name)
+                    self.assertGreaterEqual(contrast(pal["accent_icon"], ground), 3.0, name)
                 self.assertGreaterEqual(contrast(pal["highlight_text"], pal["accent"]), 3.0, name)
                 self.assertGreaterEqual(contrast(pal["highlight_text"], pal["select"]), 4.5, name)
+
+    def test_ios_memo_window_uses_only_the_theme_accent(self) -> None:
+        from ui import modern_style
+        from PyQt6.QtGui import QPalette
+        self.sm.settings.update(ui_style="ios", app_theme="white")
+        w = self.open_window("memo-0000")
+        w.memo_data["bg_color"] = "#FFFFFF"
+        w.text_edit.setPlainText("☑ 하나\n☐ 둘")
+        for name, accent in (("yellow", "#FFCC00"), ("white", "#007AFF")):
+            self.sm.settings["light_theme_mode"] = name
+            w.apply_look()
+            soft = modern_style.rgba(accent, 0.40)
+            self.assertIn(f"background: {soft}", w.lbl_progress.styleSheet())                    # 진행 알약
+            self.assertIn(f"background: {soft}", w.btn_check.styleSheet())                       # 켜진 체크 버튼
+            w.s_in.setText("하나")
+            w.do_find()
+            self.assertEqual(w.text_edit.palette().color(QPalette.ColorRole.Highlight).name().upper(), accent)
 
     def test_ios_explorer_recolors_at_once_when_the_theme_is_picked_in_settings(self) -> None:
         from PyQt6.QtWidgets import QLabel
         from ui import modern_style
         from ui.themes import DARK_THEMES
         self.sm.settings.update(ui_style="ios", app_theme="dark", dark_theme_mode="dark", light_theme_mode="white")
+        memo = self.open_window("memo-0000")
+        memo.memo_data["bg_color"] = "#2C2C2E"
         ex = self.explorer()
         ex.show()
         self.ui.toggle_settings()
         view, box = ex.ios_view, ex.settings_panel.dark_theme_box
-        for name in ("nord", "tokyo", "dark"):
+        for name in ("nord", "yellow", "dark"):
             box.setCurrentIndex(box.findData(name))
             theme = DARK_THEMES[name]
             self.assertIn(f"background: {theme['card']}", view.styleSheet())
             row = view.nav.itemWidget(view.nav.item(0))
             self.assertIn(f"color: {theme['text']};", row.findChildren(QLabel)[1].styleSheet())            # 이미 그린 줄의 글자색도
             fill = modern_style.check_colors(modern_style.app_colors(self.sm.settings))["fill"]
-            self.assertEqual(fill, "#FFCC00" if name == "dark" else theme["accent"])
+            self.assertEqual(fill, theme["accent"])
+            for other in {"#FFD60A", "#FFCC00", "#0A84FF", "#007AFF"} - {theme["accent"]}:                  # 노랑과 파랑이 섞이지 않음
+                color = modern_style.rgba(other, 1)[:-2]
+                self.assertNotIn(other, view.styleSheet())
+                self.assertNotIn(color, view.styleSheet())
+            self.assertEqual(modern_style.check_colors(modern_style.memo_colors(memo))["fill"], theme["accent"])     # 메모 창의 체크도
 
     def test_ios_preview_opens_below_the_list_without_moving_anything(self) -> None:
         self.sm.settings.update(ui_style="ios", ios_preview_open=False)

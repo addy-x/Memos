@@ -43,7 +43,7 @@ class MemoApplyMixin:
         코드 메모는 accent 색상, 일반 메모는 text 색상을 사용합니다.
         """
         pal = self._memo_theme_palette()
-        title_color = pal['accent'] if self.memo_data.get('is_code_memo', False) else pal['text']
+        title_color = pal['accent_text'] if self.memo_data.get('is_code_memo', False) else pal['text']
         if self.is_ios_look() and not self._is_rolled_up:
             font_size_pt = round(font_size_pt * 1.25, 1)       # iOS: 메모 맨 위의 큰 제목
         return (
