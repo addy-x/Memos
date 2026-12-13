@@ -239,11 +239,13 @@ class MemoApplyMixin:
         self.lbl_alarm.setPixmap(ios_icons.pixmap("bell", soft_name, 14))
 
     def show_lock_menu(self) -> None:
-        """서식 캡슐의 🔒: 암호 걸기·잠그기·바꾸기 메뉴."""
+        """서식 캡슐의 자물쇠: 암호 걸기·잠그기·바꾸기 메뉴."""
+        from ui import ios_menu
         from PyQt6.QtWidgets import QMenu
         menu = QMenu(self)
         menu.setStyleSheet(modern_style.menu_qss(self.memo_window_get_settings()))
         self._add_lock_actions(menu)
+        ios_menu.dress(menu, self.memo_window_get_settings())
         menu.exec(self.btn_fmt_lock.mapToGlobal(QPoint(0, -menu.sizeHint().height() - 4)))
 
     def apply_look(self) -> None:

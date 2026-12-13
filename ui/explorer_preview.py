@@ -3,7 +3,7 @@
 목록에서 고른 메모의 본문을 아래 칸에 보여 줍니다. 읽기만 하는 칸입니다. 고치기·체크 상자 누르기는 메모 창에서 하고,
 여기서는 글자를 골라 복사하거나 본문 전체를 복사하는 것만 합니다. (MemoExplorerWindow 에 섞어 쓰는 부분)
 """
-from ui import modern_style
+from ui import ios_menu, modern_style
 from typing import List, Dict, Any, Optional
 from PyQt6.QtWidgets import QMenu
 from PyQt6.QtCore import Qt, QPoint
@@ -94,4 +94,5 @@ class ExplorerPreviewMixin:
             entry = menu.addAction(text)
             entry.setEnabled(enabled)
             entry.triggered.connect(lambda checked=False, run=action: run())
+        ios_menu.dress(menu, self.ui_manager.sync_manager.settings)
         menu.exec(self.pv.viewport().mapToGlobal(pos))

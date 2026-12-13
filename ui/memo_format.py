@@ -5,7 +5,7 @@ from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import QColor, QFont, QTextCharFormat, QTextCursor, QTextListFormat
 from PyQt6.QtWidgets import QMenu
 
-from ui import checklist, modern_style, themed_dialog
+from ui import checklist, ios_menu, modern_style, themed_dialog
 
 
 class MemoFormatMixin:
@@ -35,10 +35,13 @@ class MemoFormatMixin:
             "🩷 분홍색 형광펜": "#FBCFE8"
         }
         for name, hex_code in highlights.items():
-            menu.addAction(name).triggered.connect(lambda checked, c=hex_code: self.set_text_bg_color(QColor(c)))
+            act = menu.addAction(name)
+            act.setData(hex_code)                        # iOS 디자인에서 동그란 색 견본으로
+            act.triggered.connect(lambda checked, c=hex_code: self.set_text_bg_color(QColor(c)))
 
         menu.addSeparator()
         menu.addAction("사용자 지정 색…").triggered.connect(self.choose_bg_color)
+        ios_menu.dress(menu, self.memo_window_get_settings())
         menu.exec(self.btn_bg_color.mapToGlobal(QPoint(0, self.btn_bg_color.height())))
 
     def set_text_bg_color(self, color: QColor) -> None:

@@ -2,7 +2,7 @@
 
 (MemoWindow 에 섞어 쓰는 부분)
 """
-from ui import modern_style, themed_dialog
+from ui import ios_menu, modern_style, themed_dialog
 from core import reminders
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QMenu, QApplication, QLabel, QSlider, QWidgetAction
 from PyQt6.QtCore import Qt, QPoint
@@ -95,7 +95,9 @@ class MemoMenuMixin:
             menu.addSeparator()
             cm = menu.addMenu("창 배경색 변경")
             for n, c in {"다크그레이": "#2E3440", "하늘색": "#E0F2FE", "연두색": "#DCFCE7", "노란색": "#FEF9C3", "분홍색": "#FCE7F3", "흰색": "#FFFFFF"}.items():
-                cm.addAction(n).triggered.connect(lambda checked, code=c: self.change_color(code))
+                act = cm.addAction(n)
+                act.setData(c)                       # iOS 디자인에서 동그란 색 견본으로
+                act.triggered.connect(lambda checked, code=c: self.change_color(code))
 
         menu.addSeparator()
         menu.addAction(_fmt_sc("체크리스트 켜기/끄기", "toggle_checklist", "Alt+K")).triggered.connect(self.toggle_checklist)
@@ -117,6 +119,7 @@ class MemoMenuMixin:
             if not self._is_rolled_up:
                 menu.addAction("창 복원" if self.isMaximized() else "창 최대화").triggered.connect(self.toggle_maximize)
             menu.addAction("닫기 (Esc)").triggered.connect(self.close)
+        ios_menu.dress(menu, s)
         menu.exec(self.sender().mapToGlobal(pos))
 
     def _add_lock_actions(self, menu: QMenu) -> None:
@@ -136,21 +139,23 @@ class MemoMenuMixin:
     def _add_opacity_menu(self, menu: QMenu) -> None:
         """창 투명도 하위 메뉴: 슬라이더와 자주 쓰는 값."""
         opacity_menu = menu.addMenu("창 투명도 조절")
+        accent = modern_style.app_palette(self.memo_window_get_settings())[0]["accent"] if self.is_ios_look() else "#007AFF"
         opacity_widget = QWidget()
         opacity_layout = QHBoxLayout(opacity_widget)
         opacity_layout.setContentsMargins(12, 6, 12, 6)
         opacity_layout.setSpacing(8)
         cur_opacity_pct = int(round(float(self.memo_data.get('opacity', 1.0)) * 100))
         opa_label = QLabel(f"불투명도: {cur_opacity_pct}%")
-        opa_label.setStyleSheet("color: #007AFF; font-weight: bold; font-size: 9pt; min-width: 90px;")
+        opa_label.setStyleSheet(f"color: {accent}; font-weight: bold; font-size: 9pt; min-width: 90px;")
         opa_slider = QSlider(Qt.Orientation.Horizontal)
         opa_slider.setRange(20, 100)
         opa_slider.setValue(cur_opacity_pct)
         opa_slider.setFixedWidth(160)
-        opa_slider.setStyleSheet("""
-            QSlider::groove:horizontal { height: 4px; background: #C7C7CC; }
-            QSlider::handle:horizontal { width: 12px; height: 18px; margin: -7px 0; background: #007AFF; }
-            QSlider::sub-page:horizontal { background: #007AFF; }
+        knob = "width: 16px; height: 16px; margin: -6px 0; border-radius: 8px" if self.is_ios_look() else "width: 12px; height: 18px; margin: -7px 0"
+        opa_slider.setStyleSheet(f"""
+            QSlider::groove:horizontal {{ height: 4px; background: #C7C7CC; }}
+            QSlider::handle:horizontal {{ {knob}; background: {accent}; }}
+            QSlider::sub-page:horizontal {{ background: {accent}; }}
         """)
         def _update_opacity(val: int) -> None:
             opa_label.setText(f"불투명도: {val}%")

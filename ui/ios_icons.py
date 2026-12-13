@@ -56,6 +56,7 @@ PATHS: Dict[str, str] = {
     "chev_right": "M9 6l6 6-6 6",
     "tag": "M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8zM7.5 7.5h.01",
     # 창 버튼·메뉴·환경설정·트레이에 쓰는 아이콘
+    "cut": "M6 3a3 3 0 100 6 3 3 0 000-6zM6 15a3 3 0 100 6 3 3 0 000-6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12",
     "cloud": "M17.5 19H9a7 7 0 116.71-9h1.79a4.5 4.5 0 110 9z",
     "palette": ("M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69"
                 " 0-.44-.18-.84-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 011.67-1.67h2a5.5 5.5 0 005.56-5.5C22 6 17.5"
@@ -88,7 +89,7 @@ PATHS["star_on"] = PATHS["star"]
 _cache: Dict[Tuple[str, str, int, float], QIcon] = {}
 
 
-def _split(color: str) -> Tuple[str, float]:
+def split_color(color: str) -> Tuple[str, float]:
     """'#AARRGGBB' · 'rgba(r, g, b, a)' · '#RRGGBB' → ('#rrggbb', 불투명도). SVG 는 앞의 두 꼴을 모릅니다."""
     text = color.strip()
     if text.startswith("rgba"):
@@ -100,7 +101,7 @@ def _split(color: str) -> Tuple[str, float]:
 
 def _svg(name: str, color: str, size: int = 16) -> bytes:
     d = PATHS.get(name, "")
-    hex_color, alpha = _split(color)
+    hex_color, alpha = split_color(color)
     fill = hex_color if name in FILLED else "none"
     # 작게 그릴수록 선을 굵게: 24칸 격자의 1.8 은 11px 에서 0.8px 이 되어 흐리게 뭉개짐
     base = 2.6 if size <= 12 else 2.2 if size <= 16 else 1.8

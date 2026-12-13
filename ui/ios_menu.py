@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import QMenu, QWidgetAction
 from ui import ios_icons, modern_style
 
 # 글자 앞에 붙는 이모지·기호. 본문에 저장되는 체크 상자(☐ ☑)는 건드리지 않습니다.
-_LEAD = re.compile("^(?:[\U0001F300-\U0001FAFF\u23F0\u26A0\u2728\u274C\u2713\u2716\uFE0F]+\\s*)+")
+_LEAD = re.compile("^(?:[\U0001F300-\U0001FAFF\u23F0\u26A0\u2728\u274C\u2713\u2716\uFE0F\uFF0B]+ *)+")
 
 # (메뉴 글자에 들어 있는 말, 아이콘). 위에서부터 처음 맞는 것을 씁니다.
 RULES: Tuple[Tuple[str, str], ...] = (
@@ -22,11 +22,12 @@ RULES: Tuple[Tuple[str, str], ...] = (
     ("잠금 해제", "unlock"), ("암호 제거", "unlock"), ("관리자 키", "person"), ("암호", "lock"), ("잠그기", "lock"),
     ("접은 메모 정렬", "stack"), ("정렬: 접은", "stack"), ("펼친 메모 정렬", "grid"), ("정렬: 펼친", "grid"),
     ("고정 풀기", "pin"), ("고정", "pin"), ("알림", "bell"), ("이전 내용", "history"),
-    ("모두 숨기기", "eye_off"), ("모두 보이기", "eye"), ("빠른 검색", "search"), ("검색", "search"), ("바꾸기 (", "repeat"),
+    ("모두 숨기기", "eye_off"), ("모두 보이기", "eye"), ("빠른 검색", "search"), ("검색", "search"), ("제목 바꾸기", "new"), ("이름 바꾸기", "new"),
+    ("바꾸기", "repeat"),
     ("새 코드 메모", "code"), ("코드 자동 정렬", "code"), ("코드만", "copy"), ("테마 전환", "moon"),
     ("새 폴더", "plus"), ("폴더", "folder"), ("새 메모", "new"), ("탐색기", "sidebar"), ("메모 열기", "note"),
-    ("제목 바꾸기", "new"), ("이름 바꾸기", "new"), ("즐겨찾기 해제", "star_on"), ("즐겨찾기", "star"),
-    ("복사", "copy"), ("잘라내기", "minus"), ("붙여넣기", "note"), ("모두 선택", "checklist"), ("저장", "save"),
+    ("즐겨찾기 해제", "star_on"), ("즐겨찾기", "star"),
+    ("복사", "copy"), ("잘라내기", "cut"), ("붙여넣기", "note"), ("모두 선택", "checklist"), ("저장", "save"),
     ("한/영", "language"), ("창 펼치기", "down"), ("창 접기", "up"), ("행번호", "list"), ("줄노트", "outdent"),
     ("배경색 없음", "close"), ("형광펜", "highlight"), ("색", "palette"), ("체크리스트", "checklist"), ("투명", "opacity"),
     ("창 최대화", "maximize"), ("창 복원", "unmaximize"), ("복구", "restore"), ("동기화", "cloud"), ("환경설정", "gear"),
@@ -36,7 +37,7 @@ RULES: Tuple[Tuple[str, str], ...] = (
 
 def plain(text: str) -> str:
     """글자 앞의 이모지·기호를 뗍니다. '🔒 암호 메모' → '암호 메모'"""
-    return _LEAD.sub("", text).lstrip("\u3000")
+    return _LEAD.sub("", text)
 
 
 def clean(text: str, settings: Dict[str, Any]) -> str:
@@ -63,7 +64,10 @@ def swatch(color: str, edge: str, size: int = 16) -> QIcon:
     pm = ios_icons.pixmap("", edge, size)            # 빈 그림 (화면 배율을 맞춰 둔 것)
     painter = QPainter(pm)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-    painter.setPen(QPen(QColor(edge), 1))
+    name, alpha = ios_icons.split_color(edge)
+    line = QColor(name)
+    line.setAlphaF(min(1.0, alpha * 2))
+    painter.setPen(QPen(line, 1))
     painter.setBrush(QColor(color))
     painter.drawEllipse(1, 1, size - 3, size - 3)
     painter.end()
@@ -85,11 +89,13 @@ def dress(menu: QMenu, settings: Dict[str, Any]) -> QMenu:
         if act.isSeparator() or isinstance(act, QWidgetAction):
             continue
         chosen = act.text().startswith("✓") or (act.isCheckable() and act.isChecked())
-        act.setText(plain(act.text()))
-        if act.data() and isinstance(act.data(), str) and act.data().startswith("#"):
-            act.setIcon(swatch(act.data(), pal["border"]))
+        text = act.text()
+        act.setText(text[1:] if text.startswith("\u3000") else plain(text))      # '　' 는 ✓ 와 줄을 맞추던 빈 칸
+        hint = act.data() if isinstance(act.data(), str) else ""                # '#색' 이나 'icon:이름' 으로 직접 정할 수 있음
+        if hint.startswith("#"):
+            act.setIcon(swatch(hint, pal["border"]))
         else:
-            name = "check" if chosen else icon_name(act.text())
+            name = "check" if chosen else hint[5:] if hint.startswith("icon:") else icon_name(act.text())
             if name:
                 act.setIcon(menu_icon(name, danger if name == "trash" else ink, on))
         if act.menu() is not None:

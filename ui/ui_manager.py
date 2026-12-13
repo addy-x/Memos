@@ -23,7 +23,7 @@ from ui import modern_style
 from core.defaults import DEFAULT_SHORTCUTS
 from core import folders, guide, reminders
 from ui.quick_search import QuickSearch
-from ui import live_settings, themed_dialog
+from ui import ios_menu, live_settings, themed_dialog
 from ui.dialogs import ask_folder_to_open
 from ui.reminder_ui import POPUP_GAP, ReminderPopup
 from utils.text_utils import clean_plain_text
@@ -197,6 +197,7 @@ class UIManager:
         act_quit.setIcon(self.get_theme_icon("close.svg", is_dark, override_color="#FF453A"))
         act_quit.triggered.connect(self.quit_app)
 
+        ios_menu.dress(menu, self.sync_manager.settings)
         self._tray_menu = menu
         self.tray_icon.setContextMenu(self._tray_menu)
         self.register_global_hotkeys()
@@ -587,6 +588,7 @@ class UIManager:
         if not self._all_visible:
             self.enforce_z_order_layering()
         self.toggle_action.setText("모두 보이기" if self._all_visible else "모두 숨기기")
+        ios_menu.dress(self._tray_menu, self.sync_manager.settings)      # 글자에 맞는 아이콘(눈·가린 눈)으로
         self._all_visible = not self._all_visible
 
     OPEN_BATCH = 100                     # '메모 열기'로 한 번에 여는 메모 수의 상한

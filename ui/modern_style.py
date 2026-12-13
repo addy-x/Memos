@@ -279,10 +279,13 @@ def scrollbars(is_dark: bool) -> str:
 def menu_qss(settings: Dict[str, Any]) -> str:
     """우클릭·트레이 메뉴. (앱 색 테마를 따름)"""
     set_ui_style(style_of(settings))                 # 모서리 둥글기(r)가 이 설정의 디자인을 따르게
-    pal, _ = app_palette(settings)
+    pal, is_dark = app_palette(settings)
     on_bg, on_text = (pal['text'], pal['bg']) if is_neo(settings) else (pal['accent'], pal['highlight_text'])
+    ios = (f"QMenu::item {{ padding: 6px 22px 6px 10px; border-radius: 6px; }} QMenu::icon {{ padding-left: 8px; }} "
+           f"QMenu::item:disabled {{ color: {_muted(is_dark)}; }} "
+           f"QMenu::separator {{ height: 1px; background: {pal['border']}; margin: 4px 10px; }} " if is_ios(settings) else "")
     return (f"QMenu {{ background: {pal['card']}; color: {pal['text']}; border: 1px solid {pal['border']}; "
-            f"border-radius: {r(10)}; padding: 4px; }} "
+            f"border-radius: {r(10)}; padding: 4px; }} {ios}"
             f"QMenu::item:selected {{ background-color: {on_bg}; color: {on_text}; }}")
 
 

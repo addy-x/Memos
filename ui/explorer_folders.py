@@ -5,7 +5,7 @@
 """
 from ui.dialogs import FolderPickDialog
 from ui import themed_dialog
-from ui import modern_style
+from ui import ios_menu, modern_style
 from core import folders
 from typing import List, Dict, Any, Optional
 from PyQt6.QtWidgets import QPushButton, QMenu, QDialog, QListWidgetItem
@@ -169,6 +169,7 @@ class ExplorerFoldersMixin:
             menu.addAction(label).triggered.connect(lambda checked, k=key: self._run_folder_action(path, k))
         menu.addSeparator()
         menu.addAction("여러 폴더 삭제…").triggered.connect(lambda: self.pick_and_delete_folders([path]))
+        ios_menu.dress(menu, self.ui_manager.sync_manager.settings)
         menu.exec(global_pos)
 
     def _run_folder_action(self, path: str, key: str) -> None:
@@ -301,6 +302,7 @@ class ExplorerFoldersMixin:
         names = folders.all_folders(self._saved_folders(), self.ui_manager.sync_manager.load_local_memos())
         for path, label in [("", "미분류")] + [(p, "　" * folders.depth(p) + folders.leaf(p)) for p in names]:
             act = sub.addAction(("✓ " if path == current else "　") + label)
+            act.setData("icon:folder")                   # 폴더 이름에 어떤 말이 있어도 폴더 아이콘으로
             act.triggered.connect(lambda checked, target=path: self.move_memos_to_folder(m, target))
         sub.addSeparator()
         sub.addAction("＋ 새 폴더로…").triggered.connect(lambda: self.move_memos_to_folder(m, None))

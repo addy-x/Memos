@@ -6,7 +6,7 @@ from ui.dialogs import HistoryDialog
 from ui.reminder_ui import ask_reminder
 from ui.reminder_list import ask_reminder_list
 from core import reminders
-from ui import modern_style, themed_dialog
+from ui import ios_menu, modern_style, themed_dialog
 import datetime
 import re
 from typing import Dict, Any
@@ -125,7 +125,9 @@ class ExplorerActionsMixin:
         if hasattr(self.ui_manager, 'get_theme_icon'):
             cm.setIcon(self.ui_manager.get_theme_icon("colorpalette_89189.svg", is_dark))
         for n, c in {"다크그레이": "#2E3440", "하늘색": "#E0F2FE", "연두색": "#DCFCE7", "노란색": "#FEF9C3", "분홍색": "#FCE7F3", "흰색": "#FFFFFF"}.items():
-            cm.addAction(n).triggered.connect(lambda checked, memo=m, code=c: self.change_memo_color(memo, code))
+            act = cm.addAction(n)
+            act.setData(c)                       # iOS 디자인에서 동그란 색 견본으로
+            act.triggered.connect(lambda checked, memo=m, code=c: self.change_memo_color(memo, code))
 
         act_copy = menu.addAction("본문 내용 복사")
         if hasattr(self.ui_manager, 'get_theme_icon'):
@@ -141,6 +143,7 @@ class ExplorerActionsMixin:
             act_del.setIcon(self.ui_manager.get_theme_icon("trashbucket.svg", is_dark, override_color="#FF453A"))
         act_del.triggered.connect(self.del_checked if several else (lambda: self.delete_single_memo(m)))
 
+        ios_menu.dress(menu, self.ui_manager.sync_manager.settings)
         menu.exec(self.table.viewport().mapToGlobal(pos))
 
     def rename_memo(self, memo: Dict[str, Any]) -> None:

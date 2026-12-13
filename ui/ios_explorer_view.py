@@ -27,7 +27,7 @@ from PyQt6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLa
 from core import folders, reminders
 from ui import checklist, modern_style
 from ui.check_marks import CheckEdit
-from ui import ios_icons
+from ui import ios_icons, ios_menu
 from utils.text_utils import clean_plain_text, extract_hashtags
 
 NOTES_YELLOW = "#FFCC00"          # iOS 메모의 노랑 (컬러판의 고른 줄·체크 표시)
@@ -567,6 +567,7 @@ class IosExplorerView(QFrame):
         menu.setStyleSheet(modern_style.menu_qss(self.ex.ui_manager.sync_manager.settings))
         menu.addAction("이름 바꾸기…").triggered.connect(lambda: self.ex._on_folder_data("/rename"))
         menu.addAction("폴더 삭제…").triggered.connect(lambda: self.ex._on_folder_data("/delete"))
+        ios_menu.dress(menu, self.ex.ui_manager.sync_manager.settings)
         menu.exec(self.nav.viewport().mapToGlobal(pos))
 
     def _set_tag(self, tag: str) -> None:
@@ -614,7 +615,7 @@ class IosExplorerView(QFrame):
         if ex.is_trash_mode:
             menu.addAction("복구").triggered.connect(lambda: self.restore(m))
             menu.addAction("휴지통 비우기…").triggered.connect(ex.empty_trash)
-            return menu
+            return ios_menu.dress(menu, ex.ui_manager.sync_manager.settings)
         menu.addAction("메모 열기").triggered.connect(lambda: ex.ui_manager.show_specific_memo(m.get('id')))
         menu.addAction("제목 바꾸기…").triggered.connect(lambda: ex.rename_memo(m))
         menu.addAction("즐겨찾기 해제" if m.get('is_favorite') else "즐겨찾기").triggered.connect(lambda: ex.toggle_fav(m))
@@ -626,7 +627,9 @@ class IosExplorerView(QFrame):
         ex._add_folder_menu(menu, m)
         colors = menu.addMenu("메모 색")
         for n, c in {"다크그레이": "#2E3440", "하늘색": "#E0F2FE", "연두색": "#DCFCE7", "노란색": "#FEF9C3", "분홍색": "#FCE7F3", "흰색": "#FFFFFF"}.items():
-            colors.addAction(n).triggered.connect(lambda checked, code=c: ex.change_memo_color(m, code))
+            act = colors.addAction(n)
+            act.setData(c)                       # iOS 디자인에서 동그란 색 견본으로
+            act.triggered.connect(lambda checked, code=c: ex.change_memo_color(m, code))
         menu.addAction("본문 복사").triggered.connect(lambda: ex.copy_memo_text(m))
         menu.addSeparator()
         menu.addAction("메모 정렬: 접은 메모").triggered.connect(ex.ui_manager.arrange_rolled_up_memos)
@@ -634,7 +637,7 @@ class IosExplorerView(QFrame):
         menu.addAction("동기화").triggered.connect(ex.ui_manager.sync_manager.sync_all)
         menu.addSeparator()
         menu.addAction("삭제 (휴지통)").triggered.connect(lambda: ex.delete_single_memo(m))
-        return menu
+        return ios_menu.dress(menu, ex.ui_manager.sync_manager.settings)
 
     def _row_menu(self, pos: Any) -> None:
         item = self.list.itemAt(pos)
@@ -651,6 +654,7 @@ class IosExplorerView(QFrame):
         menu.setStyleSheet(modern_style.menu_qss(settings))
         menu.addAction("환경설정…", self.ex.ui_manager.toggle_settings)
         menu.addAction("라이트 모드로" if dark else "다크 모드로", self.ex.toggle_app_theme)
+        ios_menu.dress(menu, settings)
         menu.exec(self.btn_gear.mapToGlobal(self.btn_gear.rect().bottomLeft()))
 
     def _more_menu(self) -> None:
