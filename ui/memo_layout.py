@@ -81,6 +81,8 @@ class MemoLayoutMixin:
         # iOS 디자인에서만: 제목 줄 왼쪽의 작은 '폴더 · 고친 때' (제목은 그 아래 줄에 크게)
         self.lbl_meta = QLabel("")
         self.lbl_meta.setTextFormat(Qt.TextFormat.RichText)
+        # 꾸민 글자(RichText) 칸은 마우스 누름을 혼자 받아 버려 창이 끌리지 않습니다. 제목 줄의 빈 곳처럼 창이 받게 합니다.
+        self.lbl_meta.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.lbl_meta.hide()
         ctrl.addWidget(self.lbl_meta)
         # iOS 디자인의 접은 메모(캡슐)에서만: 메모 색을 진하게 한 점

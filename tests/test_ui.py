@@ -1508,6 +1508,35 @@ class DesignStyleTest(UiTestCase):
         self.assertGreaterEqual(w.title_row.indexOf(w.title_edit), 0)               # 제목은 다시 제목 줄 안에
         self.assertTrue(w.btn_bold.isVisibleTo(w))
 
+    def test_ios_folder_and_date_label_drags_the_window(self) -> None:
+        self.sm.settings["ui_style"] = "ios"
+        w = self.open_window("memo-0000")
+        w.apply_look()
+        w.resize(460, 360)
+        w.move(200, 150)
+        _app.processEvents()
+        handle, left = w.windowHandle(), Qt.MouseButton.LeftButton                  # 창에 보내야 어느 칸이 받는지까지 확인됨
+        spot = w.lbl_meta.mapTo(w, w.lbl_meta.rect().center())
+        self.assertTrue(w.lbl_meta.isVisible())
+        before = w.pos()
+        QTest.mousePress(handle, left, pos=spot)
+        QTest.mouseMove(handle, spot + QPoint(60, 40))
+        QTest.mouseRelease(handle, left, pos=spot)
+        self.assertEqual(w.pos() - before, QPoint(60, 40))
+        for name in ("btn_md", "btn_pin", "btn_min", "btn_more", "btn_close"):      # 버튼은 그대로 버튼이 받음
+            btn = getattr(w, name)
+            self.assertTrue(btn.isVisible(), name)
+            self.assertIs(w.childAt(btn.mapTo(w, btn.rect().center())), btn, name)
+            pressed = []
+            btn.pressed.connect(lambda: pressed.append(1))
+            at = btn.mapTo(w, btn.rect().center())
+            before = w.pos()
+            QTest.mousePress(handle, left, pos=at)
+            self.assertTrue(btn.isDown() and pressed, name)
+            QTest.mouseMove(handle, QPoint(at.x(), w.height() - 5))                 # 버튼 밖에서 떼어 눌림만 확인
+            QTest.mouseRelease(handle, left, pos=QPoint(at.x(), w.height() - 5))
+            self.assertEqual(w.pos(), before, name)
+
     def test_ios_rounds_corners_and_mono_uses_ink(self) -> None:
         from ui.themes import DARK_THEMES, LIGHT_THEMES
         ex = self.explorer()
