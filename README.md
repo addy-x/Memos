@@ -1,9 +1,9 @@
-# Memos 3.9.0
+# Memos 3.9.1
 
 화면 위에 띄워 두고 쓰는 Windows용 스티커 메모 앱입니다.
 메모는 내 PC에 파일로 저장되고, 원하면 구글 드라이브로 여러 PC와 폰 사이에 동기화할 수 있습니다.
 
-**[⬇ 최신 버전 내려받기 (Memos.exe)](https://github.com/addy-x/Memos/releases/latest/download/Memos.exe)** · [3.9.0에서 달라진 점](#-390에서-달라진-점) · [모든 버전](https://github.com/addy-x/Memos/releases)
+**[⬇ 최신 버전 내려받기 (Memos.exe)](https://github.com/addy-x/Memos/releases/latest/download/Memos.exe)** · [3.9.1에서 달라진 점](#-391에서-달라진-점) · [모든 버전](https://github.com/addy-x/Memos/releases)
 
 ![메모 탐색기: 왼쪽에 폴더와 태그, 오른쪽에 메모 목록과 미리보기](docs/images/explorer.png)
 
@@ -23,7 +23,7 @@
 ## 📑 목차
 
 1. [시작하기](#-시작하기)
-2. [3.9.0에서 달라진 점](#-390에서-달라진-점)
+2. [3.9.1에서 달라진 점](#-391에서-달라진-점)
 3. [화면 둘러보기](#-화면-둘러보기)
 4. [주요 기능](#-주요-기능)
 5. [단축키](#-단축키)
@@ -69,7 +69,11 @@ Windows 10 이상에서 씁니다. 설치 과정이 없고, 파이썬 같은 다
 
 ---
 
-## 🆕 3.9.0에서 달라진 점
+## 🆕 3.9.1에서 달라진 점
+
+- **메모 창 옮기기(iOS 디자인):** 메모 창 왼쪽 위의 '폴더 · 날짜' 글자를 잡고 끌어도 창이 움직입니다.
+
+### 3.9.0에서 달라진 점
 
 - **iOS 디자인:** 아이폰·아이패드 메모 앱을 닮은 둥근 화면입니다. 색이 있는 **iOS**와 검정·흰색만 쓰는 **iOS 흑백** 중에서 고릅니다. 쓰던 디자인은 저절로 바뀌지 않습니다.
 - **새 메모 탐색기(iOS 디자인):** 왼쪽에서 폴더와 태그를 개수와 함께 보고, 찾고, 접을 수 있습니다. 미리보기는 목록 아래에서 열립니다.
@@ -643,6 +647,7 @@ python "%USERPROFILE%\.claude\skills\memo-app\scripts\memos.py" list
 
 버전마다 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)에 모아 두었습니다. 버전별 실행 파일(`Memos.exe`)은 [Releases](https://github.com/addy-x/Memos/releases)에서 내려받습니다.
 
+- [3.9.1에서 달라진 점](CHANGELOG.md#-391에서-달라진-점)
 - [3.9.0에서 달라진 점](CHANGELOG.md#-390에서-달라진-점)
 - [3.8.1에서 달라진 점](CHANGELOG.md#-381에서-달라진-점)
 - [3.8.0에서 달라진 점](CHANGELOG.md#-380에서-달라진-점)
