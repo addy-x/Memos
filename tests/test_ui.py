@@ -22,7 +22,6 @@ import ui.settings_window as sw
 import ui.screen_bounds as screen_bounds
 import ui.ui_manager as uim
 from ui.global_hotkeys import GlobalHotkeys, WM_HOTKEY, parse_shortcut
-from ui.memo_editor import CodeHighlighter
 from utils.crypto_manager import CryptoManager
 
 
@@ -1778,15 +1777,6 @@ class EditorTest(UiTestCase):
         self.assertTrue(w.isVisible())
         w.text_edit.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
         self.assertFalse(w.isVisible())
-
-    def test_single_quote_is_comment_only_in_vb(self) -> None:
-        def comment_patterns(lang):
-            w = self.open_window("memo-0000")
-            hl = CodeHighlighter(w.text_edit.document(), lang)
-            return [p.pattern for p, fmt in hl.rules if fmt.fontItalic()]
-        self.assertEqual(comment_patterns("PYTHON"), [r"#.*"])
-        self.assertEqual(comment_patterns("JAVASCRIPT"), [r"//.*"])
-        self.assertEqual(comment_patterns("VB.NET"), [r"'.*"])
 
 
 class FormattingTest(UiTestCase):

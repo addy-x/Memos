@@ -2,8 +2,8 @@
 
 (MemoWindow 에 섞어 쓰는 부분)
 """
-from ui.memo_editor import CodeHighlighter
-import json
+from ui.code_highlight import CodeHighlighter
+from utils import code_tools
 from PyQt6.QtGui import QColor, QTextCursor, QTextCharFormat
 
 
@@ -27,54 +27,49 @@ class MemoCodeMixin:
     def on_code_lang_changed(self, lang: str) -> None:
         self.memo_data['code_lang'] = lang
         theme = self.memo_data.get('code_theme', 'dark')
-        self.highlighter = CodeHighlighter(self.text_edit.document(), lang, theme)
+        self.set_highlighter(lang, theme)
         self.refresh_markdown_view()
         self._mark_edited()
 
+    def set_highlighter(self, lang: str, theme: str) -> None:
+        """본문의 문법 강조와 정렬 버튼을 그 언어에 맞춥니다."""
+        if self.highlighter is not None:
+            self.highlighter.detach()
+        self.highlighter = CodeHighlighter(self.text_edit.document(), lang, theme)
+        self.highlighter.rehighlight()
+        can = code_tools.can_format(lang)
+        self.btn_format_code.setEnabled(can)
+        self.btn_format_code.setToolTip("코드 자동 정렬" if can else f"{lang} 코드는 자동 정렬하지 않습니다")
+
     def prettify_code(self) -> None:
-        """JSON / 기타 코드 자동 정렬 — 정렬 후 하이라이터 및 글씨색 강제 재적용."""
-        raw_code = self.text_edit.toPlainText().strip()
-        if not raw_code:
+        """코드의 들여쓰기를 맞춥니다. 실행 취소(Ctrl+Z) 한 번으로 되돌아갑니다."""
+        if not self.memo_data.get('is_code_memo') or self.text_edit.isReadOnly():
             return
-        lang = self.memo_data.get('code_lang', 'JSON').upper()
-        code_theme = self.memo_data.get('code_theme', 'dark')
-        code_text = "#F2F2F7" if code_theme == "dark" else "#1C1C1E"
-
-        def _apply_after_format(formatted: str) -> None:
-            """setPlainText 적용 후 하이라이터 및 글씨색 복원."""
-            self.text_edit.setPlainText(formatted)
-            self.text_edit.document().setModified(True)      # 본문을 바꾼 것이므로 '고침'으로 표시
-            # 하이라이터 재적용
-            self.highlighter = CodeHighlighter(self.text_edit.document(), lang, code_theme)
-            # 전체 글씨새 재적용
-            cursor = self.text_edit.textCursor()
-            cursor.select(QTextCursor.SelectionType.Document)
-            base_fmt = QTextCharFormat()
-            base_fmt.setForeground(QColor(code_text))
-            cursor.mergeCharFormat(base_fmt)
-            self._mark_edited()
-
-        if "JSON" in lang:
-            try:
-                parsed = json.loads(raw_code)
-                formatted = json.dumps(parsed, indent=2, ensure_ascii=False)
-                _apply_after_format(formatted)
-                self.show_toast("✨ JSON 코드 자동 정렬 완료")
-                return
-            except Exception:
-                self.show_toast("⚠️ JSON 구문 오류 (정렬 안 됨)")
-                return
-
-        lines = raw_code.splitlines()
-        formatted_lines: list = []
-        indent = 0
-        for line in lines:
-            stripped = line.strip()
-            if stripped.startswith('}') or stripped.startswith(']'):
-                indent = max(0, indent - 1)
-            formatted_lines.append("  " * indent + stripped)
-            if stripped.endswith('{') or stripped.endswith('['):
-                indent += 1
-
-        _apply_after_format("\n".join(formatted_lines))
-        self.show_toast("✨ 코드 인덴트 정렬 완료")
+        lang, code = self.memo_data.get('code_lang', 'JSON'), self.text_edit.toPlainText()
+        if not code.strip():
+            return
+        if not code_tools.can_format(lang):
+            self.show_toast(f"{lang} 코드는 들여쓰기가 망가질 수 있어 자동 정렬하지 않습니다")
+            return
+        try:
+            formatted = code_tools.format_code(lang, code)
+        except (ValueError, RecursionError):
+            self.show_toast("⚠️ JSON 구문 오류 (정렬 안 됨)")
+            return
+        if formatted == code:
+            self.show_toast("이미 정렬되어 있습니다")
+            return
+        line, top = self.text_edit.textCursor().blockNumber(), self.text_edit.verticalScrollBar().value()
+        cursor = QTextCursor(self.text_edit.document())
+        base = QTextCharFormat(self.text_edit.currentCharFormat())
+        base.setForeground(QColor("#F2F2F7" if self.memo_data.get('code_theme', 'dark') == "dark" else "#1C1C1E"))
+        cursor.beginEditBlock()
+        cursor.select(QTextCursor.SelectionType.Document)
+        cursor.insertText(formatted, base)
+        cursor.endEditBlock()
+        document = self.text_edit.document()
+        cursor.setPosition(document.findBlockByNumber(min(line, document.blockCount() - 1)).position())
+        self.text_edit.setTextCursor(cursor)
+        self.text_edit.verticalScrollBar().setValue(top)
+        self._mark_edited()
+        self.show_toast("✨ 코드 자동 정렬 완료")

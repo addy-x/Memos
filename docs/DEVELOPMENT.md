@@ -57,7 +57,8 @@
  ┃ ┣ 📜 memo_menu.py           # 메모 창의 우클릭 메뉴, 한영 변환, 전체 복사
  ┃ ┣ 📜 memo_geometry.py       # 메모 창의 위치·크기 규칙 (왼쪽 아래 모서리 기준 접기·펴기, 위치 고정, 잠긴 크기, 모니터 경계)
  ┃ ┣ 📜 memo_format.py         # 메모 창의 서식 기능
- ┃ ┣ 📜 memo_editor.py         # 본문 편집기, 행 번호, 문법 강조
+ ┃ ┣ 📜 memo_editor.py         # 본문 편집기, 행 번호
+ ┃ ┣ 📜 code_highlight.py      # 코드 메모의 문법 강조 (나누기와 정렬 규칙은 utils/code_tools.py)
  ┃ ┣ 📜 memo_explorer.py       # 메모 탐색기 (창 자체, 글자 크기, 단축키)
  ┃ ┣ 📜 explorer_layout.py     # 탐색기의 화면 만들기 (제목 줄, 검색 줄, 목록 표, 미리보기 줄, 버튼 줄)
  ┃ ┣ 📜 explorer_list.py       # 탐색기의 목록 (고르기·정렬·표 채우기, 쪽 넘기기)
@@ -98,6 +99,7 @@
  ┃ ┣ 📜 ios_sections.py        # iOS 탐색기 목록의 묶음 제목 (접기, 위에 붙는 제목)
  ┃ ┗ 📜 themes.py              # 색 테마 팔레트
  ┣ 📂 utils
+ ┃ ┣ 📜 code_tools.py          # 코드 나누기(Pygments)와 자동 정렬 규칙
  ┃ ┣ 📜 crypto_manager.py      # 암호 메모 암복호화
  ┃ ┣ 📜 file_utils.py          # 안전한 파일 쓰기, 파일 잠금, id 검증
  ┃ ┣ 📜 markdown_text.py       # 메모 글자를 마크다운 원문으로

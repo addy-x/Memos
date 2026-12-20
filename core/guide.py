@@ -63,7 +63,7 @@ MEMO_GUIDE = """Memos 에 오신 것을 환영합니다.
 · 창 배경색 · 투명도 · 찾기(Ctrl+F) · 찾아 바꾸기(Ctrl+H) · 전체 복사(Alt+C) · 삭제(Alt+D)
 
 ■ 코드 메모
-· Alt+Shift+N 으로 만듭니다. 문법 강조 · 행 번호 · 자동 정렬(Alt+F)을 지원합니다.
+· Alt+Shift+N 으로 만듭니다. 문법 강조 · 행 번호를 지원하고, JSON과 C# · JavaScript 같은 중괄호 언어는 자동 정렬(Alt+F)도 됩니다.
 """
 
 EXPLORER_GUIDE = """메모 탐색기는 모든 메모를 한곳에서 보는 창입니다.

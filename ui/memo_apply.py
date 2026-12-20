@@ -5,7 +5,6 @@
 import re
 
 from core import reminders
-from ui.memo_editor import CodeHighlighter
 from ui import ios_menu, modern_style
 from ui import memo_geometry
 from PyQt6.QtCore import QPoint, Qt
@@ -366,8 +365,7 @@ class MemoApplyMixin:
         self.code_lang_box.blockSignals(True)
         self.code_lang_box.setCurrentText(lang)
         self.code_lang_box.blockSignals(False)
-        self.highlighter = CodeHighlighter(self.text_edit.document(), lang, code_theme)
-        self.highlighter.rehighlight()
+        self.set_highlighter(lang, code_theme)
 
     def _recolor_default_text(self, is_dark: bool) -> None:
         """바탕 밝기가 바뀌면 기본 글자색으로 쓴 글자만 새 기본색으로 바꿉니다. (직접 고른 색은 유지)"""

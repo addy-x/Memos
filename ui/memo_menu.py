@@ -50,7 +50,9 @@ class MemoMenuMixin:
 
         is_code = self.memo_data.get('is_code_memo', False)
         if is_code:
-            menu.addAction(_fmt_sc("코드 자동 정렬", "format_code", "Ctrl+Shift+F")).triggered.connect(self.prettify_code)
+            act_format = menu.addAction(_fmt_sc("코드 자동 정렬", "format_code", "Ctrl+Shift+F"))
+            act_format.setEnabled(self.btn_format_code.isEnabled())       # 정렬하지 않는 언어에서는 흐리게
+            act_format.triggered.connect(self.prettify_code)
             menu.addAction("코드만 클립보드 복사").triggered.connect(self.copy_all_content)
             menu.addAction(_fmt_sc("코드 테마 전환", "toggle_code_theme", "Ctrl+Shift+L")).triggered.connect(self.toggle_code_theme)
         else:

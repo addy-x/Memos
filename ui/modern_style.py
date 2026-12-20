@@ -955,6 +955,7 @@ def apply_memo(w: Any) -> None:
     box = memo_combo_qss(bg_color, ink) + box
     for name in MEMO_BOX_CONTROLS:
         getattr(w, name).setStyleSheet(box)
+    w.btn_format_code.setStyleSheet(box + f" QPushButton:disabled {{ color: {_rgba(ink, 0.35)}; }}")
     for name in MEMO_EDIT_BOXES:
         getattr(w, name).setStyleSheet(box + NO_BOX_ARROW)
     swatch = (f"QPushButton {{ font-size: 9pt; font-weight: 700; padding: 0; border: 1px solid {_rgba(ink, 0.2)}; "

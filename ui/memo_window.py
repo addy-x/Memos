@@ -1,4 +1,4 @@
-from ui.memo_editor import CodeHighlighter
+from ui.code_highlight import CodeHighlighter
 from ui.themes import memo_palette
 from ui import ios_menu, modern_style
 from core import reminders

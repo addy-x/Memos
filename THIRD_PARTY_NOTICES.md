@@ -7,6 +7,7 @@ Memos는 [GNU GPL 3.0](LICENSE)입니다. (Copyright (C) 2026 ADER) Memos는 아
 | [PyQt6](https://www.riverbankcomputing.com/software/pyqt/) | 화면 전체 | GPL-3.0 (또는 Riverbank 상용 라이선스) |
 | [Qt 6](https://www.qt.io/) (PyQt6-Qt6에 포함) | 화면 전체 | LGPL-3.0 |
 | [cryptography](https://github.com/pyca/cryptography) | 암호 메모 | Apache-2.0 또는 BSD-3-Clause |
+| [Pygments](https://github.com/pygments/pygments) | 코드 메모의 문법 강조 | BSD-2-Clause |
 | [requests](https://github.com/psf/requests) | 구글 드라이브 동기화 | Apache-2.0 |
 
 위 라이브러리의 라이선스는 모두 GPL-3.0과 함께 쓸 수 있습니다.
