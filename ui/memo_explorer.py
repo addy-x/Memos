@@ -266,6 +266,7 @@ class MemoExplorerWindow(ExplorerLayoutMixin, ExplorerListMixin, ExplorerActions
         self.ui_manager.sync_manager.settings['app_theme'] = new_theme
         self.ui_manager.sync_manager.save_settings(self.ui_manager.sync_manager.settings)
 
+        self.ui_manager.apply_app_icons()
         self.apply_theme_style()
         self.update_filter_buttons()
         self.update_table()

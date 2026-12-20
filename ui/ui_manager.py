@@ -23,7 +23,7 @@ from ui import modern_style
 from core.defaults import DEFAULT_SHORTCUTS
 from core import folders, guide, reminders
 from ui.quick_search import QuickSearch
-from ui import ios_menu, live_settings, themed_dialog
+from ui import app_icon, ios_menu, live_settings, themed_dialog
 from ui.dialogs import ask_folder_to_open
 from ui.reminder_ui import POPUP_GAP, ReminderPopup
 from utils.text_utils import clean_plain_text
@@ -59,6 +59,7 @@ class UIManager:
         self.schedule_reminders()               # 이미 읽어 둔 알림이 있으면 바로 예약
         self.sync_manager.set_ui_manager(self)
         self.setup_tray()
+        self.apply_app_icons()
         app = QApplication.instance()
         if app:
             app.aboutToQuit.connect(self.flush_pending_saves)
@@ -138,7 +139,8 @@ class UIManager:
         if not icon_path.exists():
             icon_path = Path("icons") / "memo.ico"
 
-        self.tray_icon = QSystemTrayIcon(QIcon(str(icon_path)))
+        self.plain_icon = QIcon(str(icon_path))
+        self.tray_icon = QSystemTrayIcon(self.plain_icon)
         self.tray_icon.activated.connect(self.on_tray_activated)
         self.update_tray_menu()
         self.tray_icon.show()
@@ -211,10 +213,19 @@ class UIManager:
             size = app.font().pointSizeF()
             app.setFont(modern_style.app_qfont(size if size > 0 else 9))
 
+    def apply_app_icons(self) -> None:
+        """작업표시줄과 Alt+Tab 에 뜨는 아이콘을 지금 색 테마에 맞춥니다. (정하지 않으면 Windows 기본 그림이 뜸)
+        트레이 아이콘은 환경설정에서 '색 테마 따라가기'를 골랐을 때만 함께 바꿉니다."""
+        settings = self.sync_manager.settings
+        themed = app_icon.for_settings(settings)
+        QApplication.setWindowIcon(themed)
+        self.tray_icon.setIcon(themed if settings.get("tray_icon_style") == "theme" else self.plain_icon)
+
     def apply_settings_to_windows(self, reload_settings_window: bool = False) -> None:
         """설정이 바뀐 뒤(환경설정 저장, 다른 기기에서 받은 공유 설정) 열려 있는 모든 창에 바로 반영합니다."""
         settings = self.sync_manager.settings
         self.apply_app_font()
+        self.apply_app_icons()
         self.update_tray_menu()                 # 트레이 메뉴의 단축키 표시와 전역 단축키 재등록
 
         if self.settings_window and self.settings_window.isVisible():

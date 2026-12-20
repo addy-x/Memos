@@ -437,6 +437,7 @@ class SettingsWindow(GeneralTabMixin, SyncTabMixin, ThemeTabMixin, ShortcutTabMi
         ("default_code_memo_height", "spin_code_memo_height", 380),
         ("default_rolled_height", "spin_rolled_height", 53),
         ("ui_style", "ui_style_box", modern_style.DEFAULT_STYLE),
+        ("tray_icon_style", "tray_icon_box", "default"),
         ("auto_save_idle_sec", "auto_save_interval_box", 60),
         ("explorer_fixed_size", "cb_explorer_fixed", False),
         ("folder_ui", "folder_ui_box", "tabs"),

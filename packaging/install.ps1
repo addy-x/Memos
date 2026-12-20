@@ -15,6 +15,7 @@ $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$name
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
 $runName = 'MemoitApp'                                # 앱의 환경설정이 쓰는 이름 (core/sync_manager.py)
+$trayKey = 'HKCU:\Control Panel\NotifyIconSettings'    # Windows 설정 > 작업 표시줄 > 기타 시스템 트레이 아이콘
 $shell = New-Object -ComObject WScript.Shell
 
 function Test-Running {
@@ -54,6 +55,14 @@ function Remove-Tree([string]$path) {
     if (Test-Path -LiteralPath $path) { Retry { Remove-Item -LiteralPath $path -Recurse -Force } }
 }
 
+# Windows는 트레이 아이콘을 띄웠던 exe를 위치마다 하나씩 기억해 두고, exe가 없어져도 목록에 남긴다.
+function Get-TrayItem {
+    Get-ChildItem $trayKey -ErrorAction SilentlyContinue | ForEach-Object {
+        $path = (Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue).ExecutablePath
+        if ($path -match '\\Memos(_[^\\]*)?\.exe$') { [pscustomobject]@{ Key = $_.PSPath; Path = $path } }
+    }
+}
+
 if ($Uninstall) {
     Set-Location $env:TEMP                            # 지울 폴더 안에서 실행됐어도 지울 수 있게
     Stop-Memos
@@ -64,6 +73,7 @@ if ($Uninstall) {
     if ($run -and $run.Trim('"') -eq $exe) {
         foreach ($key in $runKey, $approvedKey) { Remove-ItemProperty -Path $key -Name $runName -ErrorAction SilentlyContinue }
     }
+    Get-TrayItem | Where-Object Path -eq $exe | ForEach-Object { Remove-Item -LiteralPath $_.Key -Recurse }
     if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link }
     if (Test-Path $uninstallKey) { Remove-Item $uninstallKey }
     $said = "$name 을(를) 지웠어요. 메모와 설정($HOME\.memoit_custom)은 남겨 뒀어요."
@@ -116,6 +126,9 @@ if ($run -or $shortcuts) {
     Set-ItemProperty $runKey $runName "`"$exe`""
     $shortcuts | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
 }
+
+# 예전 위치의 Memos가 남긴 트레이 항목을 지워, 목록에 설치본 하나만 보이게
+Get-TrayItem | Where-Object Path -ne $exe | ForEach-Object { Remove-Item -LiteralPath $_.Key -Recurse }
 
 # Windows 설정 > 앱 > 설치된 앱에 나오고 거기서 지울 수 있게
 New-Item $uninstallKey -Force | Out-Null

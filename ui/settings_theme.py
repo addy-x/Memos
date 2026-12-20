@@ -38,6 +38,7 @@ class ThemeTabMixin:
         # 디자인 스타일 (Modern ↔ Neo 전환)
         g_style = self._build_style_group()
         l_font.addWidget(g_style)
+        l_font.addWidget(self._build_tray_icon_group())
 
         l_font.addWidget(g3)
         l_font.addWidget(g_opacity)
@@ -126,6 +127,7 @@ class ThemeTabMixin:
             self.sm.settings["light_theme_mode"] = self.light_theme_box.currentData()
             self.apply_theme_style()
             if hasattr(self.sm, 'ui_manager') and self.sm.ui_manager:
+                self.sm.ui_manager.apply_app_icons()
                 if self.sm.ui_manager.explorer_window and self.sm.ui_manager.explorer_window.isVisible():
                     self.sm.ui_manager.explorer_window.apply_theme_style()
                 for w in self.sm.ui_manager.memo_windows.values():
@@ -284,6 +286,23 @@ class ThemeTabMixin:
         style_hint.setWordWrap(True)
         g_style_l.addWidget(style_hint)
         return g_style
+
+    def _build_tray_icon_group(self) -> Any:
+        """트레이 아이콘: 늘 같은 그림인지, 색 테마를 따라가는지."""
+        g_tray = QGroupBox("트레이 아이콘")
+        g_tray_l = QVBoxLayout(g_tray)
+        g_tray_l.setContentsMargins(14, 22, 14, 14)
+        g_tray_l.setSpacing(8)
+        self.tray_icon_box = QComboBox()
+        self.tray_icon_box.addItem("기본 (흰 바탕에 검정)", "default")
+        self.tray_icon_box.addItem("색 테마 따라가기", "theme")
+        self.tray_icon_box.setFixedHeight(36)
+        g_tray_l.addWidget(self.tray_icon_box)
+        tray_hint = QLabel("작업 표시줄에 뜨는 탐색기 아이콘은 늘 색 테마를 따라갑니다. 이 설정은 이 PC에만 적용됩니다.")
+        tray_hint.setProperty("role", "hint")
+        tray_hint.setWordWrap(True)
+        g_tray_l.addWidget(tray_hint)
+        return g_tray
 
     def _build_explorer_size_group(self) -> Any:
         """메모 탐색기의 크기."""
