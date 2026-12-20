@@ -102,6 +102,9 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
         QShortcut(QKeySequence(s_cfg.get("toggle_pin", "Alt+P")), self).activated.connect(self.toggle_pin)
         QShortcut(QKeySequence(s_cfg.get("toggle_rollup", "Alt+M")), self).activated.connect(self.toggle_rollup)
         QShortcut(QKeySequence(s_cfg.get("pin_position", "Alt+Shift+P")), self).activated.connect(self.toggle_position_pin)
+        QShortcut(QKeySequence(s_cfg.get("size_up", "Alt+=")), self).activated.connect(lambda: self.resize_by(self.SIZE_STEP))
+        QShortcut(QKeySequence(s_cfg.get("size_down", "Alt+-")), self).activated.connect(lambda: self.resize_by(-self.SIZE_STEP))
+        QShortcut(QKeySequence(s_cfg.get("size_reset", "Alt+0")), self).activated.connect(self.reset_size)
         QShortcut(QKeySequence(s_cfg.get("delete_memo", "Alt+D")), self).activated.connect(self.request_delete)
         QShortcut(QKeySequence(s_cfg.get("toggle_code_theme", "Alt+L")), self).activated.connect(self.toggle_code_theme)
         QShortcut(QKeySequence(s_cfg.get("toggle_line_numbers", "Alt+G")), self).activated.connect(self.toggle_line_numbers)
@@ -368,7 +371,7 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
                 return  # resize()가 또 resizeEvent를 발생시키므로 이번 이벤트는 여기서 종료
             # 접힌 상태이면 버튼·타이틀 크기를 항상 재보정 (외부 resize/스케일 변경 대응)
             self._apply_rolled_ui(rolled_h)
-            target_win = self.find_snap_target_memo()
+            target_win = None if applying else self.find_snap_target_memo()      # 끌어서 바꿀 때만 옆 메모에 맞춤
             if target_win:
                 target_w = target_win.width()
                 mouse_x = QCursor.pos().x()
@@ -402,6 +405,12 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
 
     # 쉬지 않고 계속 입력하는 동안에도 최소한 이 간격으로는 저장합니다.
     MAX_UNSAVED_SEC = 600
+
+
+    def showEvent(self, e: Any) -> None:
+        super().showEvent(e)
+        if not e.spontaneous():
+            self.bring_inside()                            # 숨어 있는 동안 모니터가 바뀌었어도 보이는 자리에
 
 
     def hideEvent(self, e: Any) -> None:

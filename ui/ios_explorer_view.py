@@ -865,6 +865,7 @@ class IosExplorerView(QFrame):
             act.setData(c)                       # iOS 디자인에서 동그란 색 견본으로
             act.triggered.connect(lambda checked, code=c: ex.change_memo_color(m, code))
         menu.addAction("본문 복사").triggered.connect(lambda: ex.copy_memo_text(m))
+        menu.addAction("크기와 위치 초기화").triggered.connect(lambda: ex.ui_manager.reset_memo_place(m.get('id')))
         menu.addSeparator()
         menu.addAction("메모 정렬: 접은 메모").triggered.connect(ex.ui_manager.arrange_rolled_up_memos)
         menu.addAction("메모 정렬: 펼친 메모").triggered.connect(ex.ui_manager.arrange_memos)

@@ -133,6 +133,7 @@ class ExplorerActionsMixin:
         if hasattr(self.ui_manager, 'get_theme_icon'):
             act_copy.setIcon(self.ui_manager.get_theme_icon("font.svg", is_dark))
         act_copy.triggered.connect(lambda: self.copy_memo_text(m))
+        menu.addAction("크기와 위치 초기화").triggered.connect(lambda: self.ui_manager.reset_memo_place(m.get('id')))
 
         menu.addSeparator()
         # 여러 줄을 골라 놓고(체크하거나 Ctrl·Shift 로 선택) 그중 하나에서 삭제를 누르면 고른 메모를 모두 지웁니다.

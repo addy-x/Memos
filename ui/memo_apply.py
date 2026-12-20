@@ -399,8 +399,8 @@ class MemoApplyMixin:
         self.lock_overlay.refresh()
         self.refresh_lock_badge()
 
-    def _apply_place(self) -> None:
-        """창의 자리와 크기, 접힌 상태."""
+    def _apply_place(self, keep_spot: bool = True) -> None:
+        """창의 자리와 크기, 접힌 상태. keep_spot 이 아니면 보이는 창도 기억해 둔 자리로 옮깁니다."""
         is_rolled = getattr(self, '_is_rolled_up', False) or self.memo_data.get('is_rolled_up', False)
         was_rolled = getattr(self, '_is_rolled_up', False)
         rolled_h = self._get_rolled_height()            # settings의 default_rolled_height를 우선 적용
@@ -408,10 +408,9 @@ class MemoApplyMixin:
             self.memo_data['rolled_height'] = rolled_h
         # 이미 보이는 창은 지금 자리를 지키고, 숨어 있던 창은 고정해 둔 자리나 마지막 자리로 갑니다. (잠긴 메모는 암호 입력용 크기로)
         x, y, target_w, target_h = memo_geometry.show_target(
-            self.memo_data, is_rolled, self.isVisible(), (self.x(), self.y()), rolled_h, self._pinned(is_rolled),
+            self.memo_data, is_rolled, keep_spot and self.isVisible(), (self.x(), self.y()), rolled_h, self._pinned(is_rolled),
             getattr(self, '_normal_height', 300))
-        x, y = self._clamp_to_screen(self._screen_area_for(x, y, target_w, target_h), x, y, target_w, target_h)
-        self._apply_fold_state(is_rolled, x, y, target_w, target_h)
+        self._apply_fold_state(is_rolled, *self._settled(x, y, target_w, target_h))
 
     def change_color(self, c: str) -> None:
         self.memo_data['bg_color'] = c

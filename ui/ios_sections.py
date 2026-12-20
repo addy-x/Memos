@@ -172,6 +172,7 @@ class SectionList(QListWidget):
         self._pressed: Optional[str] = None
         self._movie: Optional[_FoldMovie] = None
         self._anim: Optional[QVariantAnimation] = None
+        self.setResizeMode(QListWidget.ResizeMode.Adjust)     # 폭이 바뀌면 줄과 제목도 바로 맞춤 (안 하면 오른쪽이 잘림)
         self.setMouseTracking(True)
         self.stuck = SectionHead(self.look, stuck=True)
         self.stuck.setParent(self)               # viewport 의 자식이면 스크롤할 때 함께 밀려 올라감

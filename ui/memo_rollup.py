@@ -4,7 +4,7 @@
 어디에 놓을지의 규칙(계산)은 ui/memo_geometry.py 에 있고, 여기서는 지금 창의 상태를 넘겨 돌려받은 자리에 창을 놓습니다.
 (MemoWindow 에 섞어 쓰는 부분)
 """
-from ui import memo_geometry
+from ui import memo_geometry, screen_bounds
 from typing import Any, Optional
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import QRect, QTimer
@@ -62,10 +62,73 @@ class MemoRollupMixin:
 
         그 자리가 어느 모니터에도 없으면(모니터를 뗀 경우 등) 지금 창이 있는 모니터, 그것도 없으면 주 모니터입니다.
         기억해 둔 자리가 다른 모니터에 있어도 지금 모니터 안으로 끌려오지 않게 하려고 씁니다.
+        한가운데가 화면 밖이어도 일부가 어느 모니터에 걸쳐 있으면 가장 많이 걸친 모니터로 봅니다.
         """
-        screen = (QApplication.screenAt(QRect(x, y, w, h).center()) or QApplication.screenAt(self.geometry().center())
+        rect = QRect(x, y, w, h)
+        shown = lambda s: (lambda part: part.width() * part.height())(s.geometry().intersected(rect))
+        touching = max(QApplication.screens(), key=shown, default=None)
+        screen = (QApplication.screenAt(rect.center()) or (touching if touching and shown(touching) else None) or QApplication.screenAt(self.geometry().center())
                   or QApplication.primaryScreen())
         return screen.availableGeometry()
+
+    def _settled(self, x: int, y: int, w: int, h: int) -> tuple:
+        """그 자리의 모니터보다 크지 않게 줄이고 그 안으로 당긴 (x, y, 너비, 높이)."""
+        area = self._screen_area_for(x, y, w, h)
+        w, h = memo_geometry.fit_size(area, w, h)
+        return (*self._clamp_to_screen(area, x, y, w, h), w, h)
+
+    # ── 크기 바꾸기 ──────────────────────────────────────────────────────────
+    SIZE_STEP = 40                  # 단축키 한 번에 커지거나 작아지는 크기
+    MIN_ROLLED_WIDTH = 120
+
+    def drag_to_size(self, w: int, h: int) -> None:
+        """손잡이를 끄는 동안의 크기. 왼쪽 위를 두고 커지며, 모니터의 작업 영역 끝에서 멈춥니다."""
+        area = self._screen_area_for(*self._box())
+        w = min(w, area.left() + area.width() - self.x())
+        h = min(h, area.top() + area.height() - self.y())
+        self.resize(max(w, self.minimumWidth(), 1), self.height() if self._is_rolled_up else max(h, self.minimumHeight(), 1))
+
+    def save_geometry_soon(self) -> None:
+        self.remember_geometry()
+        self._wheel_save_timer.start(1000)                 # 잇달아 바꿀 때는 마지막 것만 저장
+
+    def _set_size(self, w: int, h: int) -> None:
+        """왼쪽 위를 두고 크기를 바꿉니다. 화면 끝에 닿으면 안쪽으로 옮기고, 작업 영역보다 커지지 않습니다."""
+        if self.isMaximized() or self.is_locked_compact():
+            return                                         # 최대화했거나 암호 칸만 보이는 크기일 때는 바꾸지 않음
+        self._place_inside(w, self.height() if self._is_rolled_up else h)
+        self.save_geometry_soon()
+
+    def _place_inside(self, w: int, h: int) -> bool:
+        """지금 자리에서 크기를 w x h 로 하되 모니터의 작업 영역 안에 놓습니다. 바뀐 것이 있으면 True."""
+        area = self._screen_area_for(self.x(), self.y(), w, h)
+        w, h = memo_geometry.fit_size(area, w, h)
+        target = (*screen_bounds.clamp_position(area, self.x(), self.y(), w, h), w, h)
+        if target == self._box():
+            return False
+        self._applying_geometry = True
+        try:
+            self.setGeometry(*target)
+        finally:
+            self._applying_geometry = False
+        self.remember_geometry()
+        return True
+
+    def bring_inside(self) -> bool:
+        """화면 밖으로 나가 있거나 화면보다 크면 안으로 들입니다. (다시 보일 때, 모니터 구성이 바뀌었을 때)"""
+        if self.isMaximized() or self.isFullScreen():
+            return False
+        return self._place_inside(self.width(), self.height())
+
+    def resize_by(self, step: int) -> None:
+        """단축키: 한 단계 크게/작게. 접은 메모는 너비만 바뀝니다."""
+        least_w, least_h = (self.MIN_ROLLED_WIDTH, 0) if self._is_rolled_up else memo_geometry.MIN_UNROLLED
+        self._set_size(max(least_w, self.width() + step), max(least_h, self.height() + step))
+
+    def reset_size(self) -> None:
+        """단축키: 새 메모의 기본 크기로."""
+        if getattr(self, 'ui_manager', None):
+            self._set_size(*self.ui_manager.default_memo_size(bool(self.memo_data.get('is_code_memo'))))
 
     def _apply_fold_state(self, rolled: bool, x: int, y: int, w: int, h: int) -> None:
         """접힘/펼침 상태로 바꾸고 창 크기·내용 영역·제목 줄 버튼을 그 상태에 맞춥니다."""
@@ -186,8 +249,7 @@ class MemoRollupMixin:
         else:
             new_left_x, new_top_y, target_w, target_h = memo_geometry.unfold_target(
                 data, self._box(), scr_geom, self._pinned(False), default_height)
-        new_left_x, new_top_y = self._clamp_to_screen(
-            self._screen_area_for(new_left_x, new_top_y, target_w, target_h), new_left_x, new_top_y, target_w, target_h)
+        new_left_x, new_top_y, target_w, target_h = self._settled(new_left_x, new_top_y, target_w, target_h)
         self._apply_fold_state(not self._is_rolled_up, new_left_x, new_top_y, target_w, target_h)
         if was_rolled:
             memo_geometry.remember_return(data, (self.x(), self.y()), rolled_xy)    # 다시 접을 때 이 자리로

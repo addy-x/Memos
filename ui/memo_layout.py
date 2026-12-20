@@ -6,9 +6,10 @@
 from ui.memo_editor import MemoTextEdit
 from ui.wheel_guard import guard_wheel
 from ui.overlay import LockOverlay
+from ui.memo_grip import MemoGrip
 from ui.rolled_edge import RolledEdge
 from typing import Any
-from PyQt6.QtWidgets import QFrame, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLineEdit, QLabel, QComboBox, QSizeGrip, QFontComboBox, QCompleter
+from PyQt6.QtWidgets import QFrame, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLineEdit, QLabel, QComboBox, QFontComboBox, QCompleter
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import QFont, QIntValidator
 
@@ -69,7 +70,7 @@ class MemoLayoutMixin:
 
         self.update_toolbar_button_states()
         bg_l.addWidget(self.content_container)
-        self.grip = QSizeGrip(self)
+        self.grip = MemoGrip(self)
         self.rolled_edge = RolledEdge(self)
 
     def _build_title_row(self, bg_l: Any) -> None:

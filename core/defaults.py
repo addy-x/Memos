@@ -18,6 +18,9 @@ DEFAULT_SHORTCUTS: Dict[str, str] = {
     "toggle_rollup":       "Alt+M",       # 메모 창 접기/펼치기
     "toggle_pin":          "Alt+P",       # 항상 위에 고정
     "pin_position":        "Alt+Shift+P", # 지금 상태(접힘/펼침)의 위치 고정 / 풀기
+    "size_up":             "Alt+=",       # 메모 크기 한 단계 크게
+    "size_down":           "Alt+-",       # 메모 크기 한 단계 작게
+    "size_reset":          "Alt+0",       # 메모 크기를 기본값으로
     "delete_memo":         "Alt+D",       # 메모 삭제
     "toggle_line_numbers": "Alt+G",       # 행번호 표시 토글
     "toggle_line_bg":      "Alt+B",       # 줄노트 배경 토글

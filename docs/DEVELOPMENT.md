@@ -195,7 +195,7 @@ python packaging/build.py
 - `build` 폴더는 만드는 중에 쓰는 임시 폴더라 지워도 됩니다.
 - 소스나 아이콘을 바꿨으면 다시 만들어야 반영됩니다.
 - 만든 `Memos-Setup.exe`로 설치해 트레이 아이콘이 뜨고 메모가 열리는지 확인한 뒤 배포합니다. 묻지 않고 설치하려면 `Memos-Setup.exe /S`를 씁니다.
-- 배포하는 버전은 [Releases](https://github.com/addy-x/Memos/releases)에 `v버전` 태그로 올리고 `Memos-Setup.exe`를 붙여 둡니다. 그 버전의 바뀐 내용은 [CHANGELOG.md](../CHANGELOG.md)의 해당 절을 그대로 씁니다.
+- 배포하는 버전은 [Releases](https://github.com/addy-x/Memos/releases)에 `v버전` 태그로 올리고 `Memos-Setup.exe`와, 그 파일 하나만 넣은 `Memos-Setup.zip`을 함께 붙여 둡니다. README의 내려받기 링크가 `releases/latest/download/Memos-Setup.zip`을 가리키므로 ZIP이 없거나 이름이 다르면 링크가 끊깁니다. 그 버전의 바뀐 내용은 [CHANGELOG.md](../CHANGELOG.md)의 해당 절을 그대로 씁니다.
 
 ### 4. 나눠 주기
 
@@ -215,5 +215,6 @@ python packaging/build.py
 - [ ] `python main.py`로 실행해 화면을 확인했는가
 - [ ] `python packaging/build.py`로 새로 만들었는가
 - [ ] 만든 `Memos-Setup.exe`로 덮어 설치해 실행해 봤는가
+- [ ] 릴리스에 `Memos-Setup.exe`와 `Memos-Setup.zip`을 둘 다 붙였고, ZIP 안의 파일이 그 exe와 같은가
 - [ ] `mobile` 폴더가 바뀌었다면 구글 앱스 스크립트도 새 버전으로 배포했는가
 - [ ] 관리자 개인키(`*.pem`)가 저장소나 배포 파일에 들어가지 않았는가

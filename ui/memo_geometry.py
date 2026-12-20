@@ -18,7 +18,7 @@
    이 PC에만 두는 값이라 동기화하지 않습니다. (sync_worker 의 DEVICE_ONLY_PREFIXES: rolled_ / unrolled_)
  - 잠긴 암호 메모는 펼쳤을 때 암호 입력용 크기(LOCKED_SIZE)로 뜹니다. 그 크기는 메모의 크기로 기억하지 않고,
    접을 너비를 정할 때도 메모 본래의 크기를 기준으로 삼습니다.
- - 어느 경우든 마지막에 모니터 안으로 당깁니다.
+ - 어느 경우든 모니터의 작업 영역(작업 표시줄을 뺀 화면)보다 크게 놓지 않고, 마지막에 그 안으로 당깁니다.
 """
 from typing import Any, Dict, Iterable, Optional, Tuple
 
@@ -40,6 +40,11 @@ def clamp(area: Any, x: int, y: int, w: int, h: int) -> Tuple[int, int]:
     if y < area.top():
         y = area.top()
     return x, y
+
+
+def fit_size(area: Any, w: int, h: int) -> Tuple[int, int]:
+    """area(모니터의 작업 영역)보다 크지 않게 줄인 크기."""
+    return min(w, area.width()), min(h, area.height())
 
 
 def is_locked_compact(data: Dict[str, Any], rolled: bool) -> bool:
@@ -95,6 +100,14 @@ def grow_from_corner(box: Box, size: Tuple[int, int], area: Any) -> Tuple[int, i
     if new_x + new_w - 1 > area.right():
         new_x = x + w - new_w
     return clamp(area, new_x, new_y, new_w, new_h)
+
+
+def reset(data: Dict[str, Any], size: Tuple[int, int], spot: Tuple[int, int]) -> None:
+    """크기와 위치를 처음 값으로 되돌립니다. 접은 자리·너비와 위치 고정도 지웁니다. (접힌 상태인지는 그대로)"""
+    for key in ('rolled_width', 'rolled_pin', 'unrolled_pin', 'unrolled_return'):
+        data.pop(key, None)
+    data['unrolled_width'], data['unrolled_height'] = data['width'], data['height'] = size
+    data['position_x'], data['position_y'] = data['rolled_position_x'], data['rolled_position_y'] = spot
 
 
 # ── 위치 고정 ──────────────────────────────────────────────────────────────────
@@ -160,7 +173,7 @@ def fold_target(data: Dict[str, Any], box: Box, rolled_height: int, area: Any,
     아니면 지금 창의 왼쪽 아래 모서리를 그대로 둡니다.
     너비는 접은 너비로 기억해 둔 것, 없으면 메모 본래의 너비입니다.
     """
-    width = data.get('rolled_width', own_size(data, False, box, default_height)[0])
+    width = min(data.get('rolled_width', own_size(data, False, box, default_height)[0]), area.width())
     spot = pinned if pinned is not None else return_spot(data, box)
     if spot is not None:
         return spot[0], spot[1], width, rolled_height
@@ -173,7 +186,7 @@ def unfold_target(data: Dict[str, Any], box: Box, area: Any,
 
     펼친 위치를 고정해 두었으면(pinned) 그 자리, 아니면 지금 창의 왼쪽 아래 모서리에서 위·오른쪽으로 폅니다.
     """
-    width, height = unrolled_size(data, default_height)
+    width, height = fit_size(area, *unrolled_size(data, default_height))
     if pinned is not None:
         return pinned[0], pinned[1], width, height
     return (*grow_from_corner(box, (width, height), area), width, height)

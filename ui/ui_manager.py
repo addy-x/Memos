@@ -23,7 +23,7 @@ from ui import modern_style
 from core.defaults import DEFAULT_SHORTCUTS
 from core import folders, guide, reminders
 from ui.quick_search import QuickSearch
-from ui import app_icon, ios_menu, live_settings, themed_dialog
+from ui import app_icon, ios_menu, live_settings, memo_geometry, screen_bounds, themed_dialog
 from ui.dialogs import ask_folder_to_open
 from ui.reminder_ui import POPUP_GAP, ReminderPopup
 from utils.text_utils import clean_plain_text
@@ -63,6 +63,28 @@ class UIManager:
         app = QApplication.instance()
         if app:
             app.aboutToQuit.connect(self.flush_pending_saves)
+            self._watch_screens(app)
+
+    def _watch_screens(self, app: Any) -> None:
+        """모니터를 떼거나 해상도·작업 표시줄이 바뀌면 화면 밖에 남은 메모를 안으로 들입니다."""
+        self._screen_timer = QTimer()
+        self._screen_timer.setSingleShot(True)
+        self._screen_timer.setInterval(500)                # 바뀌는 동안 신호가 잇달아 오므로 잠잠해진 뒤 한 번만
+        self._screen_timer.timeout.connect(self.bring_memos_inside)
+        restart = lambda *_: self._screen_timer.start()
+
+        def watch(screen: Any) -> None:
+            screen.availableGeometryChanged.connect(restart)
+        for screen in app.screens():
+            watch(screen)
+        app.screenAdded.connect(watch)
+        app.screenAdded.connect(restart)
+        app.screenRemoved.connect(restart)
+
+    def bring_memos_inside(self) -> None:
+        moved = [w for w in self.memo_windows.values() if w.isVisible() and w.bring_inside()]
+        if moved:
+            self._async_save_memos(moved)
 
     def flush_pending_saves(self) -> None:
         """앱 종료 직전, 자동 저장 주기를 기다리던 입력을 모두 저장합니다."""
@@ -565,11 +587,15 @@ class UIManager:
                 ([w for w in windows if w.memo_data.get('is_code_memo')], center_x + 10, screen.right() - 20),
             )
             for group, start_x, limit_x in halves:
-                x, y, row_h = start_x, screen.y() + 20, 0
+                x, y, row_h, layer = start_x, screen.y() + 20, 0, 0
                 for w in group:
-                    if x + w.width() > limit_x:
+                    if x + w.width() > limit_x and row_h:
                         x, y, row_h = start_x, y + row_h + 20, 0
-                    self._place(w, max(screen.left(), min(x, screen.right() - w.width() - 10)), y)
+                        if y + w.height() > screen.bottom():
+                            # 아래에 자리가 없으면 화면 밖으로 내려보내지 않고, 조금 비켜서 위에서부터 겹쳐 놓습니다.
+                            layer += 1
+                            x, y = start_x + layer * 35, screen.y() + 20 + layer * 35
+                    self._place(w, *screen_bounds.clamp_position(screen, x, y, w.width(), w.height()))
                     x += w.width() + 20
                     row_h = max(row_h, w.height())
 
@@ -776,11 +802,44 @@ class UIManager:
             title = f"{base_title} {idx}"
         return title
 
-    def _create_blank_memo(self, is_code: bool, title: str = "") -> None:
+    def default_memo_size(self, is_code: bool) -> tuple:
+        """환경설정에서 정한 새 메모의 (너비, 높이)."""
         cfg = self.sync_manager.settings
+        width, height = cfg.get('default_memo_width', 350), cfg.get('default_memo_height', 380)
+        if is_code:
+            width, height = cfg.get('default_code_memo_width', width * 2), cfg.get('default_code_memo_height', height)
+        return int(width), int(height)
+
+    def _next_new_spot(self, is_code: bool) -> tuple:
+        """새 메모가 뜰 자리. 잇달아 만들면 조금씩 비켜 놓습니다."""
         step = self._cascade_count % 12
         self._cascade_count += 1
         origin = 80 if is_code else 60
+        return origin + step * 35, origin + step * 35
+
+    def reset_memo_place(self, memo_id: str) -> None:
+        """메모의 크기와 위치를 새 메모의 기본값으로 되돌립니다. 열려 있으면 바로 옮기고, 닫혀 있으면 다음에 열 때 적용됩니다."""
+        w = self.memo_windows.get(memo_id)
+        data = w.memo_data if w else next((m for m in self.sync_manager.load_local_memos() if m.get('id') == memo_id), None)
+        if data is None:
+            return
+        is_code = bool(data.get('is_code_memo'))
+        size = self.default_memo_size(is_code)
+        if w and w.isMaximized():
+            w.toggle_maximize()
+        memo_geometry.reset(data, size, self._next_new_spot(is_code))
+        if w:
+            w._normal_height = size[1]
+            w._apply_place(keep_spot=False)
+            w.show()
+            w.raise_()
+        self.notify_save(data)
+        self._toast("크기와 위치를 처음 값으로 되돌렸습니다" if w else "크기와 위치를 처음 값으로 되돌렸습니다 · 메모를 열면 적용됩니다")
+
+    def _create_blank_memo(self, is_code: bool, title: str = "") -> None:
+        cfg = self.sync_manager.settings
+        x, y = self._next_new_spot(is_code)
+        width, height = self.default_memo_size(is_code)
 
         memo_data = {
             'id': str(uuid.uuid4()),
@@ -791,8 +850,10 @@ class UIManager:
             'is_pinned': cfg.get('default_is_pinned', False),
             'is_visible': True,
             'is_code_memo': is_code,
-            'position_x': origin + step * 35,
-            'position_y': origin + step * 35,
+            'position_x': x,
+            'position_y': y,
+            'width': width,
+            'height': height,
             'is_draft': True,
             'is_manually_saved': False,
             'updated_at': datetime.datetime.now().isoformat(),
@@ -804,8 +865,6 @@ class UIManager:
                 'font_family': cfg.get('default_code_font_family', 'D2Coding'),
                 'code_lang': cfg.get('default_code_lang', 'JSON'),
                 'code_theme': code_theme,
-                'width': cfg.get('default_code_memo_width', cfg.get('default_memo_width', 350) * 2),
-                'height': cfg.get('default_code_memo_height', cfg.get('default_memo_height', 380)),
                 'show_line_numbers': cfg.get('default_code_line_numbers', True),
                 'show_line_bg': cfg.get('default_code_line_bg', False),
             })
@@ -816,8 +875,6 @@ class UIManager:
             memo_data.update({
                 'bg_color': color,
                 'font_family': cfg.get('default_font_family', 'D2Coding'),
-                'width': cfg.get('default_memo_width', 350),
-                'height': cfg.get('default_memo_height', 380),
                 'show_line_numbers': cfg.get('default_gen_line_numbers', cfg.get('default_show_line_numbers', False)),
                 'show_line_bg': cfg.get('default_gen_line_bg', cfg.get('default_show_line_bg', False)),
             })
@@ -864,7 +921,7 @@ class UIManager:
 
         if current_x != rect.x() or current_y != rect.y():
             memo_win.move(current_x, current_y)
-            memo_win.memo_data.update({'position_x': current_x, 'position_y': current_y})
+            memo_win.remember_geometry()                # 접은 메모는 접힌 자리로, 펼친 메모는 펼친 자리로
             memo_win.save_callback(memo_win.memo_data)
 
     def create_new_memo(self, m: Dict[str, Any], show_on_create: bool = False) -> None:
