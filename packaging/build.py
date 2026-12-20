@@ -43,7 +43,8 @@ def bundle(script: Path, name: str, description: str, *options: str) -> None:
 
 def main() -> None:
     BUILD.mkdir(exist_ok=True)
-    bundle(ROOT / "main.py", "Memos", "Memos", "--onedir", "--add-data", f"{ROOT / 'icons'};icons")
+    bundle(ROOT / "main.py", "Memos", "Memos", "--onedir", "--add-data", f"{ROOT / 'icons'};icons",
+           "--exclude-module", "PIL")         # Pygments 의 그림 출력에만 쓰임. 앱은 쓰지 않음
     payload = shutil.make_archive(str(BUILD / "payload"), "zip", DIST / "Memos")
     bundle(HERE / "setup_main.py", "Memos-Setup", "Memos 설치", "--onefile",
            "--add-data", f"{payload};.", "--add-data", f"{HERE / 'install.ps1'};.")
