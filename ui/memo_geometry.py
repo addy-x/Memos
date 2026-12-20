@@ -24,6 +24,7 @@ from typing import Any, Dict, Iterable, Optional, Tuple
 
 LOCKED_SIZE = (340, 290)        # 잠긴 암호 메모를 펼쳤을 때의 크기. 암호 칸이 가운데에 넉넉히 들어가는 크기입니다.
 MIN_UNROLLED = (200, 150)       # 이보다 작게 기억된 펼친 크기는 잘못된 값으로 보고 쓰지 않습니다.
+SMALLEST = (320, 220)           # 펼친 메모를 줄일 수 있는 가장 작은 크기. 버튼이 더 많으면(코드 메모) 그만큼 넓어집니다.
 FALLBACK_SIZE = 300
 
 Box = Tuple[int, int, int, int]     # (x, y, 너비, 높이)

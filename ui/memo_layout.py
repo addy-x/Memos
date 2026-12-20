@@ -84,6 +84,7 @@ class MemoLayoutMixin:
         self.lbl_meta.setTextFormat(Qt.TextFormat.RichText)
         # 꾸민 글자(RichText) 칸은 마우스 누름을 혼자 받아 버려 창이 끌리지 않습니다. 제목 줄의 빈 곳처럼 창이 받게 합니다.
         self.lbl_meta.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.lbl_meta.setMinimumWidth(1)                 # 좁으면 버튼이 겹치는 대신 이 글자가 먼저 줄어듦
         self.lbl_meta.hide()
         ctrl.addWidget(self.lbl_meta)
         # iOS 디자인의 접은 메모(캡슐)에서만: 메모 색을 진하게 한 점

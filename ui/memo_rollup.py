@@ -81,6 +81,15 @@ class MemoRollupMixin:
     SIZE_STEP = 40                  # 단축키 한 번에 커지거나 작아지는 크기
     MIN_ROLLED_WIDTH = 120
 
+    def smallest_size(self) -> tuple:
+        """펼친 메모를 줄일 수 있는 가장 작은 크기. 제목 줄과 서식 줄의 버튼이 겹치거나 잘리지 않는 크기입니다."""
+        self._settle_layout()
+        need, area = self.minimumSizeHint(), self._screen_area_for(*self._box())
+        least_w, least_h = memo_geometry.SMALLEST
+        code_in_row = bool(self.memo_data.get('is_code_memo')) and not self.is_ios_look()
+        title = 40 if code_in_row else 0                   # 버튼이 많은 줄에 제목도 있으면 제목 자리를 더 둠
+        return memo_geometry.fit_size(area, max(least_w, need.width() + title), max(least_h, need.height()))
+
     def drag_to_size(self, w: int, h: int) -> None:
         """손잡이를 끄는 동안의 크기. 왼쪽 위를 두고 커지며, 모니터의 작업 영역 끝에서 멈춥니다."""
         area = self._screen_area_for(*self._box())
@@ -106,11 +115,11 @@ class MemoRollupMixin:
         target = (*screen_bounds.clamp_position(area, self.x(), self.y(), w, h), w, h)
         if target == self._box():
             return False
-        self._applying_geometry = True
+        was_applying, self._applying_geometry = getattr(self, '_applying_geometry', False), True
         try:
             self.setGeometry(*target)
         finally:
-            self._applying_geometry = False
+            self._applying_geometry = was_applying
         self.remember_geometry()
         return True
 
@@ -122,7 +131,7 @@ class MemoRollupMixin:
 
     def resize_by(self, step: int) -> None:
         """단축키: 한 단계 크게/작게. 접은 메모는 너비만 바뀝니다."""
-        least_w, least_h = (self.MIN_ROLLED_WIDTH, 0) if self._is_rolled_up else memo_geometry.MIN_UNROLLED
+        least_w, least_h = (self.MIN_ROLLED_WIDTH, 0) if self._is_rolled_up else self.smallest_size()
         self._set_size(max(least_w, self.width() + step), max(least_h, self.height() + step))
 
     def reset_size(self) -> None:
@@ -144,7 +153,8 @@ class MemoRollupMixin:
                 # 좁아지지 못하고, 그 너비가 접은 너비로 기억됩니다. (알림을 걸면 글자가 길어져 특히 넓어짐)
                 self._match_title_row(rolled)
             self.window_layout.setContentsMargins(0, 0, 0, 0)
-            self.setMinimumSize(0, 0) if rolled else self.setMinimumSize(200, 150)
+            # 펼칠 때 (0, 0)으로 두면 모양을 입히기 전의 배치가 요구하는 폭까지 Qt 가 창을 넓혀 버립니다.
+            self.setMinimumSize(0, 0) if rolled else self.setMinimumSize(1, 1)
             self.setMaximumSize(16777215, 16777215)
             self._settle_layout()
             self.setGeometry(x, y, w, h)
@@ -158,6 +168,8 @@ class MemoRollupMixin:
             if self.width() != w or (not rolled and self.height() != h):
                 self.setGeometry(x, y, w, h)       # 내용을 다시 보이는 동안 크기가 달라졌으면 바로잡음
             self._match_title_row(rolled)
+            if not rolled and not getattr(self, '_is_applying_data', False):
+                self._keep_smallest()                  # 내용을 채우는 중이면 모양까지 입힌 뒤 apply_data 가 부름
             self._settle_layout()                      # 본문 영역이 제자리를 잡은 뒤에 가림막(잠긴 메모의 암호 칸)을 맞춤
             if rolled and self.width() != w:
                 self.setGeometry(x, y, w, h)
@@ -169,6 +181,12 @@ class MemoRollupMixin:
         if hasattr(self, 'lock_overlay'):
             self.lock_overlay.refresh()
             QTimer.singleShot(0, self.lock_overlay.refresh)
+
+    def _keep_smallest(self) -> None:
+        """펼친 메모가 가장 작은 크기보다 작아지지 않게 합니다. 이미 더 작으면 키우고 화면 안으로 당깁니다."""
+        least = self.smallest_size()
+        self.setMinimumSize(*least)
+        self._place_inside(max(self.width(), least[0]), max(self.height(), least[1]))
 
     def _match_title_row(self, rolled: bool) -> None:
         """제목 줄의 버튼과 표시를 접힘/펼침에 맞춰 보이거나 숨깁니다."""

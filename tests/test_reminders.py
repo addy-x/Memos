@@ -446,8 +446,9 @@ class ReminderUiTest(support.UiTestCase):
         from PyQt6.QtCore import QTimer
         from ui.reminder_ui import ask_reminder
         w = self.open_window("memo-0002")
-        w.resize(260, 200)                                           # 작은 메모여도 잘리지 않음
+        w.resize(*w.smallest_size())                                 # 작은 메모여도 잘리지 않음
         support.app.processEvents()
+        small = (w.width(), w.height())
         seen = {}
 
         def steps() -> None:
@@ -469,7 +470,7 @@ class ReminderUiTest(support.UiTestCase):
         self.assertTrue(changed)
         self.assertEqual((reminder["repeat"], reminders.due_at(reminder).hour, reminders.due_at(reminder).minute), ("daily", 6, 10))
         self.assertFalse(w.side_panel().isVisible())
-        self.assertEqual((w.width(), w.height()), (260, 200))        # 메모 크기는 그대로
+        self.assertEqual((w.width(), w.height()), small)        # 메모 크기는 그대로
 
         QTimer.singleShot(0, lambda: w.side_panel().panel.cancel_button.click())
         self.assertEqual(ask_reminder(w, None, "t"), (False, None))

@@ -58,9 +58,9 @@ class MemoSizeTest(UiTestCase):
 
     def test_grip_stops_at_work_area(self) -> None:
         w = self.open_window("memo-0000")
-        w.setGeometry(100, 100, 300, 300)
+        w.setGeometry(100, 100, 400, 300)
         self.drag(w.grip, 50, 60)
-        self.assertEqual(w.geometry(), QRect(100, 100, 350, 360))
+        self.assertEqual(w.geometry(), QRect(100, 100, 450, 360))
         self.drag(w.grip, 5000, 5000)
         self.assertInside(w)
         self.assertEqual((w.x(), w.y()), (100, 100))
@@ -77,21 +77,20 @@ class MemoSizeTest(UiTestCase):
 
     def test_shortcut_sizes(self) -> None:
         w = self.open_window("memo-0000")
-        w.setGeometry(100, 100, 300, 300)
+        w.setGeometry(100, 100, 400, 300)
         keys = {s.key().toString(): s for s in w.findChildren(QShortcut) if s.isEnabled()}
         keys[QKeySequence("Alt+=").toString()].activated.emit()
-        self.assertEqual(w.geometry(), QRect(100, 100, 340, 340))
-        self.assertEqual((w.memo_data['width'], w.memo_data['height']), (340, 340))
+        self.assertEqual(w.geometry(), QRect(100, 100, 440, 340))
+        self.assertEqual((w.memo_data['width'], w.memo_data['height']), (440, 340))
         keys[QKeySequence("Alt+-").toString()].activated.emit()
-        self.assertEqual((w.width(), w.height()), (300, 300))
+        self.assertEqual((w.width(), w.height()), (400, 300))
         for _ in range(60):
             w.resize_by(w.SIZE_STEP)
         self.assertEqual(w.size(), self.area().size())
         self.assertInside(w)
         for _ in range(60):
             w.resize_by(-w.SIZE_STEP)
-        self.assertGreaterEqual(w.width(), 200)
-        self.assertGreaterEqual(w.height(), 150)
+        self.assertEqual((w.width(), w.height()), w.smallest_size())
         keys[QKeySequence("Alt+0").toString()].activated.emit()
         self.assertEqual((w.width(), w.height()), self.ui.default_memo_size(False))
 
@@ -110,6 +109,33 @@ class MemoSizeTest(UiTestCase):
         w.resize_by(40)
         w.reset_size()
         self.assertEqual(w.geometry(), before)
+
+    def test_smallest_size_keeps_every_button_apart(self) -> None:
+        for style in ("ios", "ios_mono", "neo", "modern"):
+            self.sm.settings["ui_style"] = style
+            for code in (False, True):
+                memo_id = f"small-{style}-{code}"
+                self.ui.create_new_memo({"id": memo_id, "title": "t", "content": "x", "is_code_memo": code, "width": 200, "height": 150,
+                                         "folder": "아주 긴 폴더 이름입니다", "updated_at": "2026-01-01T00:00:00"}, show_on_create=True)
+                w = self.ui.memo_windows[memo_id]
+                self.assertEqual((w.width(), w.height()), w.smallest_size(), memo_id)      # 작게 저장된 메모도 키워서 엶
+                self.drag(w.grip, -900, -900)
+                app.processEvents()
+                self.assertEqual((w.width(), w.height()), w.smallest_size(), memo_id)
+                for row in (w.title_row, w.fmt_bar):
+                    shown = [row.itemAt(i).widget() for i in range(row.count())]
+                    boxes = [QRect(b.mapTo(w, QPoint(0, 0)), b.size()) for b in shown if b is not None and b.isVisible()]
+                    for i, box in enumerate(boxes):
+                        self.assertTrue(w.rect().contains(box), (memo_id, box))
+                        self.assertFalse(any(box.intersects(other) for other in boxes[i + 1:]), (memo_id, box))
+                self.ui.close_memo_window_by_id(memo_id)
+
+    def test_folding_is_not_held_by_smallest_size(self) -> None:
+        w = self.open_window("memo-0000")
+        w.toggle_rollup()
+        self.assertLess(w.height(), 60)
+        w.toggle_rollup()
+        self.assertEqual((w.minimumWidth(), w.minimumHeight()), w.smallest_size())
 
     def test_reset_open_memo(self) -> None:
         w = self.open_window("memo-0000")

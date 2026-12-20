@@ -521,12 +521,12 @@ class ScreenBoundsTest(UiTestCase):
 
     def test_memo_window_sticks_to_screen_edges(self) -> None:
         w = self.open_window("memo-0000")
-        w.setGeometry(400, 300, 300, 200)
+        w.setGeometry(400, 300, 400, 250)
         with mock.patch("ui.memo_drag.QApplication.screenAt", return_value=mock.Mock(availableGeometry=lambda: QRect(self.AREA))):
-            self.drag(w, QPoint(450, 310), QPoint(840, 310))                  # 오른쪽 가장자리 근처로 (x=790)
-            self.assertEqual(w.x(), 800)
-            self.drag(w, QPoint(850, 310), QPoint(550, 310))
-            self.assertEqual(w.x(), 500)                                      # 멀어지면 붙지 않음
+            self.drag(w, QPoint(450, 310), QPoint(740, 310))                  # 오른쪽 가장자리 근처로 (x=690)
+            self.assertEqual(w.x(), 700)
+            self.drag(w, QPoint(750, 310), QPoint(450, 310))
+            self.assertEqual(w.x(), 400)                                      # 멀어지면 붙지 않음
         w._old_pos = None
 
     def test_explorer_stays_inside_and_is_not_larger_than_the_screen(self) -> None:

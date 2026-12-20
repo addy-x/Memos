@@ -265,6 +265,8 @@ class MemoApplyMixin:
             modern_style.apply_memo(self)
             self.apply_style_chrome()
             self.refresh_markdown_view()
+            if not self._is_rolled_up and not self.isMaximized():
+                self._keep_smallest()                      # 필요한 크기는 디자인과 글꼴까지 정해진 뒤에야 알 수 있음
             # 화면을 다시 채우는 것은 수정이 아닙니다. 저장을 기다리던 입력이 있었을 때만 '고침' 표시를 유지합니다.
             if refill:
                 self.text_edit.document().setModified(bool(was_modified))
