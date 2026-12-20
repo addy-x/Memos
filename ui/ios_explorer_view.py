@@ -20,7 +20,7 @@
 import datetime
 import html
 from collections import Counter
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QColor, QIcon, QTextBlockFormat, QTextCursor
@@ -31,11 +31,11 @@ from core import folders, reminders
 from ui import checklist, modern_style
 from ui.check_marks import CheckEdit
 from ui import ios_icons, ios_menu
+from ui.ios_sections import SectionList, SectionStyle
 from utils.text_utils import clean_plain_text, extract_hashtags
 
 WEEKDAYS = "월화수목금토일"
 MEMO_ROLE = Qt.ItemDataRole.UserRole
-KIND_ROLE = Qt.ItemDataRole.UserRole + 1
 FOLD_ROLE = Qt.ItemDataRole.UserRole + 2     # 하위 폴더를 접고 펼칠 수 있는 줄
 
 
@@ -401,7 +401,7 @@ class IosExplorerView(QFrame):
             self.sort_group.addButton(b)
             seg_l.addWidget(b)
         lay.addWidget(seg)
-        self.list = QListWidget()
+        self.list = SectionList(self._remember_fold)
         self.list.setObjectName("IosList")
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
@@ -467,29 +467,27 @@ class IosExplorerView(QFrame):
         keep = self.memo.get('id') if self.memo else None
         now = datetime.datetime.now()
         self.list.blockSignals(True)
-        self.list.clear()
+        self.list.start(self._closed_groups(), foldable=not self.search.text().strip())   # 찾는 동안에는 접어 둔 것도 펼쳐 보임
         current = None
         last_group = None
+        grouped = self.sort == "updated"
+        sizes = Counter(group_of(m, now) for m in memos) if grouped else Counter()
         for m in self._sorted(memos):
-            group = group_of(m, now) if self.sort == "updated" else None
+            group = group_of(m, now) if grouped else None
             if group and group != last_group:
-                head = QListWidgetItem(group)
-                head.setFlags(Qt.ItemFlag.NoItemFlags)
-                head.setData(KIND_ROLE, "head")
-                head.setSizeHint(QSize(0, 34))
-                self.list.addItem(head)
+                self.list.add_head(group, sizes[group])
                 last_group = group
             item = QListWidgetItem()
             item.setData(MEMO_ROLE, m)
             row = _Row(m, now, colors)
             item.setSizeHint(QSize(0, row.sizeHint().height() + 4))
-            self.list.addItem(item)
-            self.list.setItemWidget(item, row)
+            self.list.add_row(item, row, group)
             if m.get('id') == keep:
                 current = item
         self.list.blockSignals(False)
         if current is None:
-            current = next((self.list.item(i) for i in range(self.list.count()) if self.list.item(i).data(MEMO_ROLE)), None)
+            rows = [self.list.item(i) for i in range(self.list.count()) if self.list.item(i).data(MEMO_ROLE)]
+            current = next((row for row in rows if not row.isHidden()), rows[0] if rows else None)
         if current is not None:
             self.list.setCurrentItem(current)
         self._show(current)
@@ -631,6 +629,27 @@ class IosExplorerView(QFrame):
         sm = self.ex.ui_manager.sync_manager
         sm.save_settings({'ios_nav_folded': [n for n in folded if n != name] if name in folded else folded + [name]})
         self._refill_nav()
+
+    def _list_key(self) -> str:
+        """접은 묶음을 따로 기억하는 단위: 폴더마다, 태그·즐겨찾기·알림 예정·휴지통마다."""
+        return "trash" if self.ex.is_trash_mode else self._nav_key()
+
+    def _closed_groups(self) -> Set[str]:
+        """지금 보는 폴더의 목록에서 접어 둔 묶음들 ('지난 7일' 등). PC마다 기억합니다."""
+        saved = self.ex.ui_manager.sync_manager.settings.get('ios_list_folded')
+        groups = saved.get(self._list_key()) if isinstance(saved, dict) else None
+        return {g for g in groups if isinstance(g, str)} if isinstance(groups, list) else set()
+
+    def _remember_fold(self, group: str, closed: bool) -> None:
+        sm = self.ex.ui_manager.sync_manager
+        saved = sm.settings.get('ios_list_folded')
+        folded = dict(saved) if isinstance(saved, dict) else {}
+        groups = self._closed_groups()
+        (groups.add if closed else groups.discard)(group)
+        folded[self._list_key()] = sorted(groups)
+        if not groups:
+            del folded[self._list_key()]
+        sm.save_settings({'ios_list_folded': folded})
 
     def _closed_folders(self) -> List[str]:
         """하위 폴더를 접어 둔 폴더들. 지금 고른 폴더가 그 안에 있으면 보이도록 펼친 것으로 칩니다. (PC마다 기억)"""
@@ -936,7 +955,6 @@ class IosExplorerView(QFrame):
             QListWidget#IosList::item {{ border-radius: 12px; margin: 1px 0; }}
             QListWidget#IosList::item:selected {{ background: {pick}; }}
             QListWidget#IosList::item:hover:!selected {{ background: {hover}; }}
-            QListWidget#IosList::item:disabled {{ color: {ink}; font-weight: 700; font-size: 10.5pt; padding: 10px 4px 2px 4px; }}
             QLabel#Heading {{ font-size: 19pt; font-weight: 800; }}
             QFrame#IosExplorer QLabel#Pill {{ background: {chip}; border-radius: 10px; padding: 0 8px;
                 font-size: 8.5pt; font-weight: 700; }}
@@ -956,4 +974,5 @@ class IosExplorerView(QFrame):
             QTextEdit#IosBody {{ background: transparent; border: none; color: {ink}; font-family: {font}; font-size: 12pt; }}
             {modern_style.scrollbars(dark)}
         """)
+        self.list.restyle(SectionStyle.of(ink, muted, card))
         self.body.check_marks.refresh()
