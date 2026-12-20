@@ -10,6 +10,7 @@ from drive_api import DriveAPI
 
 ERROR_ALREADY_EXISTS = 183
 IPC_NAME = "MemoitApp_SingleInstance_IPC"
+MUTEX_NAME = "Local\\MemoitApp_SingleInstance"      # 설치 스크립트(packaging/install.ps1)도 이 두 이름을 씀
 # 프로세스가 살아 있는 동안 뮤텍스 핸들을 붙잡아 둡니다. (종료·강제 종료 시 OS가 자동 해제)
 _instance_mutex = None
 
@@ -25,7 +26,7 @@ def is_already_running() -> bool:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel32.CreateMutexW.restype = ctypes.wintypes.HANDLE
         kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.wintypes.BOOL, ctypes.wintypes.LPCWSTR]
-        handle = kernel32.CreateMutexW(None, False, "Local\\MemoitApp_SingleInstance")
+        handle = kernel32.CreateMutexW(None, False, MUTEX_NAME)
         already_exists = ctypes.get_last_error() == ERROR_ALREADY_EXISTS
     except Exception:
         return False
@@ -47,16 +48,19 @@ def notify_running_instance() -> None:
         sock.waitForBytesWritten(500)
         sock.disconnectFromServer()
 
-def start_ipc_server(on_show) -> QLocalServer:
-    """다른 인스턴스가 실행을 시도하면 on_show를 호출하는 서버를 엽니다."""
+def start_ipc_server(on_show, on_quit) -> QLocalServer:
+    """다른 인스턴스가 실행을 시도하면 on_show를, 설치 프로그램이 끝내 달라고("quit") 하면 on_quit을 호출하는 서버를 엽니다."""
     QLocalServer.removeServer(IPC_NAME)
     server = QLocalServer()
 
     def _on_connection() -> None:
         conn = server.nextPendingConnection()
+        message = b""
         if conn:
+            if conn.bytesAvailable() or conn.waitForReadyRead(300):
+                message = bytes(conn.readAll())
             conn.close()
-        on_show()
+        (on_quit if message == b"quit" else on_show)()
 
     server.newConnection.connect(_on_connection)
     server.listen(IPC_NAME)
@@ -90,7 +94,7 @@ def main() -> None:
 
     # 2. 애플리케이션 메모 화면 복원 및 실행
     ui_manager.show_all_memos()
-    ipc_server = start_ipc_server(ui_manager.open_memo_explorer)
+    ipc_server = start_ipc_server(ui_manager.open_memo_explorer, ui_manager.quit_app)
 
     sys.exit(app.exec())
 
