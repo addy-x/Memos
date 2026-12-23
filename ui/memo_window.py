@@ -491,6 +491,6 @@ class MemoWindow(MemoLayoutMixin, MemoApplyMixin, MemoDragMixin, MemoCodeMixin, 
     def toggle_pin(self) -> None:
         self.memo_data['is_pinned'] = not self.memo_data.get('is_pinned', False)
         self.apply_look()
-        self.save_callback(self.memo_data)
+        self.save_properties()
 
 

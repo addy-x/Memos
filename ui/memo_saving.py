@@ -20,6 +20,19 @@ class MemoSavingMixin:
         self._schedule_auto_save()
         self.restart_relock_timer()
 
+    def save_properties(self) -> None:
+        """색·고정·줄 번호처럼 본문이 아닌 속성을 바꾼 뒤에 저장합니다.
+
+        '속성 수정 시각'을 함께 적어야 다른 기기가 새것으로 알아봅니다. (안 적으면 전해지지 않고, 다른 기기의 옛 값에 되돌아감)
+        """
+        self.memo_data['meta_updated_at'] = datetime.datetime.now().isoformat()
+        self.save_callback(self.memo_data)
+
+    def save_properties_soon(self) -> None:
+        """투명도·글자 크기처럼 잇달아 바뀌는 속성: 시각은 지금 적고, 저장은 멈춘 뒤에 한 번만 합니다."""
+        self.memo_data['meta_updated_at'] = datetime.datetime.now().isoformat()
+        self._wheel_save_timer.start(1000)
+
     def update_content(self) -> None:
         if getattr(self, '_is_updating_from_explorer', False) or getattr(self, '_is_applying_data', False): return
         if self.is_sealed(): return

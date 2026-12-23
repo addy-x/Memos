@@ -577,8 +577,7 @@ class MemoTextEdit(QTextEdit):
                 if sb.currentText() != str(s):  # 목록에 없는 값이면 직접 입력
                     sb.setEditText(str(s)) if sb.isEditable() else None
                 sb.blockSignals(False)
-            if hasattr(self.memo_window, '_wheel_save_timer'):
-                self.memo_window._wheel_save_timer.start(1000)
+            self.memo_window.save_properties_soon()
             self.memo_window.show_toast(f"폰트 크기: {s}pt")
             event.accept()
             return
@@ -586,8 +585,7 @@ class MemoTextEdit(QTextEdit):
             op = max(0.3, min(1.0, self.memo_window.windowOpacity() + (0.05 if delta > 0 else -0.05)))
             self.memo_window.setWindowOpacity(op)
             self.memo_window.memo_data['opacity'] = op
-            if hasattr(self.memo_window, '_wheel_save_timer'):
-                self.memo_window._wheel_save_timer.start(1000)
+            self.memo_window.save_properties_soon()
             self.memo_window.show_toast(f"투명도: {int(op * 100)}%")
             event.accept()
             return

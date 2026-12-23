@@ -18,12 +18,12 @@ class MemoApplyMixin:
     def toggle_line_numbers(self) -> None:
         self.memo_data['show_line_numbers'] = not self.memo_data.get('show_line_numbers', False)
         self.text_edit.update_line_number_area()
-        self.save_callback(self.memo_data)
+        self.save_properties()
 
     def toggle_line_bg(self) -> None:
         self.memo_data['show_line_bg'] = not self.memo_data.get('show_line_bg', False)
         self.text_edit.viewport().update()
-        self.save_callback(self.memo_data)
+        self.save_properties()
 
     def apply_line_bg_style(self) -> None:
         """본문 편집기의 글자색·글꼴·스크롤바."""
@@ -425,6 +425,6 @@ class MemoApplyMixin:
         self.repaint()
         self.text_edit.viewport().update()
         self.text_edit.viewport().repaint()
-        self.save_callback(self.memo_data)
+        self.save_properties()
         if getattr(self, 'ui_manager', None) and self.ui_manager.explorer_window and self.ui_manager.explorer_window.isVisible():
             self.ui_manager.explorer_window.update_table()

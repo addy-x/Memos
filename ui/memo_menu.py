@@ -160,12 +160,8 @@ class MemoMenuMixin:
             QSlider::handle:horizontal {{ {knob}; background: {accent}; }}
             QSlider::sub-page:horizontal {{ background: {accent}; }}
         """)
-        def _update_opacity(val: int) -> None:
-            opa_label.setText(f"불투명도: {val}%")
-            self.memo_data['opacity'] = round(val / 100.0, 2)
-            self.setWindowOpacity(self.memo_data['opacity'])
-            self._schedule_auto_save()
-        opa_slider.valueChanged.connect(_update_opacity)
+        opa_slider.valueChanged.connect(lambda val: opa_label.setText(f"불투명도: {val}%"))
+        opa_slider.valueChanged.connect(self._update_opacity)
         opacity_layout.addWidget(opa_label)
         opacity_layout.addWidget(opa_slider)
         opa_action = QWidgetAction(opacity_menu)
@@ -176,6 +172,11 @@ class MemoMenuMixin:
         opacity_menu.addAction("80% (약간 투명)").triggered.connect(lambda: opa_slider.setValue(80))
         opacity_menu.addAction("60% (반투명)").triggered.connect(lambda: opa_slider.setValue(60))
         opacity_menu.addAction("40% (많이 투명)").triggered.connect(lambda: opa_slider.setValue(40))
+
+    def _update_opacity(self, val: int) -> None:
+        self.memo_data['opacity'] = round(val / 100.0, 2)
+        self.setWindowOpacity(self.memo_data['opacity'])
+        self.save_properties_soon()
 
     def toggle_auto_eng_kor_setting(self) -> None:
         sm = getattr(self.close_callback, '__self__', None).sync_manager
