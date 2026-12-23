@@ -107,7 +107,8 @@ class DriveAPI:
             filename (str): 다운로드 대상 파일명
 
         Returns:
-            Optional[Dict[str, Any]]: 파싱된 메모 데이터 딕셔너리, 실패 시 None.
+            Optional[Dict[str, Any]]: 파싱된 메모 데이터 딕셔너리, 받지 못했으면 None.
+            받기는 했지만 메모로 읽을 수 없는 깨진 파일이면 빈 딕셔너리. (받지 못한 것과 구분하기 위함)
         """
         if not self.is_available() or not self.web_app_url:
             return None
@@ -118,7 +119,11 @@ class DriveAPI:
                 res_data = response.json()
                 content = res_data.get("content")
                 if isinstance(content, str):
-                    return json.loads(content)
+                    try:
+                        parsed = json.loads(content)
+                    except ValueError:
+                        return {}
+                    return parsed if isinstance(parsed, dict) else {}
                 elif isinstance(content, dict):
                     return content
         except Exception as e:

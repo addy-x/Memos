@@ -311,6 +311,10 @@ class SyncWorker(QObject):
                 continue
 
             data_json = self.sm.drive_api.download_file(name)
+            if data_json is None:
+                # 받지 못했습니다. 무엇이 들어 있는지 모르는 채로 이 PC의 것을 올리면 그 내용을 덮으므로, 다음에 다시 봅니다.
+                self._held_ids.add(listed_id)
+                continue
             # 받은 id는 파일 이름이 되므로, 경로를 벗어날 수 있는 값이면 버립니다.
             if not isinstance(data_json, dict) or not is_safe_memo_id(data_json.get('id')):
                 continue
@@ -366,6 +370,7 @@ class SyncWorker(QObject):
                 else:
                     new_ids.append(memo_id)
             except Exception as e:
+                self._held_ids.add(listed_id)
                 self.sm.log_error(f"Pull 처리 중 에러 ({name}): {e}", e)
 
         if new_ids:
