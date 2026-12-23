@@ -111,14 +111,18 @@ class MemoPasswordMixin:
         self._unseal_history(memo_id, holder[0])            # 이제 비밀이 아니므로, 이 암호로 잠겨 있던 기록도 풉니다.
         return True
 
-    def _read_raw_content(self, memo_id: str) -> Any:
+    def read_memo_file(self, memo_id: str) -> Optional[Dict[str, Any]]:
+        """메모 파일에 든 그대로. (암호 메모는 암호문인 채로) 읽을 수 없으면 None."""
         try:
             with MEMO_IO_LOCK:
                 with open(self.local_path / f"{memo_id}.json", "r", encoding="utf-8") as f:
                     data = json.load(f)
-            return data.get('content') if isinstance(data, dict) else None
+            return data if isinstance(data, dict) else None
         except Exception:
             return None
+
+    def _read_raw_content(self, memo_id: str) -> Any:
+        return (self.read_memo_file(memo_id) or {}).get('content')
 
     def _open_content(self, m: Dict[str, Any], raw_content: Any) -> bool:
         """디스크의 content를 메모리용 평문으로 바꿔 m에 넣습니다.

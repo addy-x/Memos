@@ -60,6 +60,22 @@ class MemoTrashMixin:
             self._stamp_deleted(self.trash_path / f"{memo_id}.json")
             self.forget_cached_file(memo_id)            # 지운 메모의 내용이 로컬 색인에 남지 않게
 
+    def take_back_from_trash(self, memo_id: str) -> bool:
+        """방금 휴지통으로 옮긴 메모 파일을 내용 그대로 제자리에 돌려놓습니다."""
+        src = self.trash_path / f"{memo_id}.json"
+        try:
+            with MEMO_IO_LOCK:
+                with open(src, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                data.pop('deleted_at', None)
+                atomic_write_json(self.local_path / f"{memo_id}.json", data)
+                src.unlink()
+                self.forget_cached_file(memo_id)
+            return True
+        except Exception as e:
+            self.log_error(f"휴지통에서 되돌리지 못함 ({memo_id}): {e}", e)
+            return False
+
     def forget_deleted(self, memo_id: str) -> None:
         """지운 메모의 암호 키와 알림을 메모리에서 뺍니다. (주 스레드에서만 부름)"""
         self.relock_memo(memo_id)

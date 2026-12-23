@@ -963,8 +963,13 @@ class UIManager:
         for memo_id in open_ids:
             w = self.memo_windows[memo_id]
             m = fresh.get(memo_id)
-            # 입력 중(자동저장 대기)인 창은 건드리지 않습니다. 곧 저장되는 사용자 입력이 우선합니다.
-            if not m or w._auto_save_timer.isActive():
+            if not m:
+                continue
+            if w.has_unsaved_input():
+                # 파일이 바뀐 직후에 입력을 시작한 창은 그대로 둡니다. 곧 그 입력이 파일을 덮으므로, 받은 내용은 사본으로 남깁니다.
+                received = self.sync_manager.read_memo_file(memo_id)
+                if received and received.get('content') != w.current_content():
+                    self.sync_manager.keep_conflict_copy(received)
                 continue
             m['is_visible'] = w.memo_data.get('is_visible', m.get('is_visible', True))
             w.memo_data = m

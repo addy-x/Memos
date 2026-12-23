@@ -43,6 +43,10 @@ class MemoSavingMixin:
         delay = max(0.0, min(float(max(1, idle)), remaining_cap))
         self._auto_save_timer.start(int(delay * 1000))
 
+    def has_unsaved_input(self) -> bool:
+        """아직 저장하지 않은 입력이 있는지. (동기화 스레드에서도 부르므로 Qt 객체는 건드리지 않음)"""
+        return self._dirty_since is not None
+
     def flush_auto_save(self) -> bool:
         """예약된 자동 저장이 남아 있으면 지금 바로 저장합니다. (닫기·숨기기·앱 종료 시) 저장에 실패했으면 False."""
         if self._auto_save_timer.isActive():
@@ -52,7 +56,14 @@ class MemoSavingMixin:
 
     def execute_auto_save(self) -> bool:
         """지금 내용을 저장합니다. 저장했거나 저장할 것이 없었으면 True, 저장에 실패했으면 False."""
-        self._dirty_since = None
+        try:
+            return self._save_now()
+        finally:
+            # 파일에 쓰고 난 뒤에 지웁니다. 먼저 지우면 그 사이에 동기화가 다른 기기의 글로 파일을 바꿀 수 있습니다.
+            if not self._auto_save_timer.isActive():
+                self._dirty_since = None
+
+    def _save_now(self) -> bool:
         if self.is_sealed():
             # 잠긴 상태의 빈 편집기를 본문으로 저장하면 안 됩니다.
             return True

@@ -661,6 +661,23 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
         if self.ui_manager and hasattr(self.ui_manager, "apply_settings_to_windows"):
             self.ui_manager.apply_settings_to_windows(reload_settings_window=True)
 
+    def is_being_edited(self, memo_id: str) -> bool:
+        """메모 창에 아직 저장하지 않은 입력이 있는지. (동기화 스레드에서 부름)
+
+        그런 메모는 이번 동기화에서 건드리지 않습니다. 입력이 저장된 뒤의 동기화가 양쪽을 견주어 밀리는 쪽을 사본으로 남깁니다.
+        """
+        window = self.ui_manager.memo_windows.get(memo_id) if self.ui_manager else None
+        return window is not None and window.has_unsaved_input()
+
+    def keep_conflict_copy(self, memo: Dict[str, Any]) -> str:
+        """밀려나는 쪽의 메모(파일에 든 그대로)를 '(충돌 사본)' 메모로 남기고 새 id 를 돌려줍니다."""
+        copy_memo = {**memo, "id": str(uuid.uuid4()), "title": f"{memo.get('title', '')} (충돌 사본)", "is_visible": False}
+        copy_memo.pop("reminder", None)             # 알림까지 복사하면 같은 알림이 두 번 울립니다.
+        with MEMO_IO_LOCK:
+            atomic_write_json(self.local_path / f"{copy_memo['id']}.json", copy_memo)
+        self.mark_dirty(copy_memo["id"])
+        return copy_memo["id"]
+
     def on_memos_pulled(self, memo_ids: List[str]) -> None:
         if memo_ids:
             self.load_local_memos()         # 내려받아 새로 생기거나 바뀐 메모를 읽어 둠
@@ -670,6 +687,10 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
     def on_memos_removed(self, memo_ids: List[str]) -> None:
         """다른 기기에서 삭제되어 로컬 휴지통으로 옮겨진 메모의 창을 닫습니다."""
         for memo_id in memo_ids:
+            if self.is_being_edited(memo_id) and self.take_back_from_trash(memo_id):
+                # 휴지통으로 옮겨지는 순간에 입력을 시작한 메모: 제자리로 돌려놓고 쓴 글을 저장합니다.
+                self.ui_manager.memo_windows[memo_id].flush_auto_save()
+                continue
             self.forget_deleted(memo_id)
             if self.ui_manager:
                 self.ui_manager.close_memo_window_by_id(memo_id, is_deleting=True)

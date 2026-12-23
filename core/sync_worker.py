@@ -1,5 +1,4 @@
 import json
-import uuid
 import hashlib
 from datetime import datetime
 from typing import Any, List, Dict, Optional
@@ -82,6 +81,8 @@ class SyncWorker(QObject):
         self.push_ids: Optional[set] = None
         # 올리려 했지만 실패한 메모 id (다음 동기화에서 다시 시도)
         self.unsent_ids: set = set()
+        # 이번에는 올리면 안 되는 메모 id. 드라이브에 이 PC가 아직 받지 못한 내용이 있어, 올리면 그것을 덮게 됩니다.
+        self._held_ids: set = set()
         # True 면 바뀐 것이 없을 때 화면에 알리지 않습니다. (뒤에서 도는 확인용)
         self.quiet: bool = False
 
@@ -137,14 +138,9 @@ class SyncWorker(QObject):
 
     def _keep_conflict_copy(self, local_memo: Dict[str, Any]) -> None:
         """양쪽에서 모두 수정된 메모는 밀려나는 쪽을 별도 메모로 남겨 덮어쓰기로 사라지지 않게 합니다."""
-        copy_memo = dict(local_memo)
-        copy_memo["id"] = str(uuid.uuid4())
-        copy_memo["title"] = f"{local_memo.get('title', '')} (충돌 사본)"
-        copy_memo["is_visible"] = False
-        copy_memo.pop("reminder", None)             # 알림까지 복사하면 같은 알림이 두 번 울립니다.
-        self._write_local(copy_memo["id"], copy_memo)
+        copy_id = self.sm.keep_conflict_copy(local_memo)
         if self.push_ids is not None:
-            self.push_ids.add(copy_memo["id"])      # 바뀐 메모만 올리는 동기화에서도 이 사본은 함께 올립니다.
+            self.push_ids.add(copy_id)              # 바뀐 메모만 올리는 동기화에서도 이 사본은 함께 올립니다.
 
     # ── 실행 단위 ────────────────────────────────────────────────────────────
     def run_sync(self) -> None:
@@ -201,6 +197,9 @@ class SyncWorker(QObject):
                 # 로컬에 없거나, 마지막 동기화 이후 이 PC에서 수정됨 → 기록만 지워 새 메모로 다시 올라가게 함
                 self.state.pop(memo_id, None)
                 continue
+            if self.sm.is_being_edited(memo_id):
+                self.unsent_ids.add(memo_id)        # 입력 중인 글이 사라지지 않게, 저장된 뒤의 동기화에서 다시 봅니다.
+                continue
             candidates.append(memo_id)
 
         if not candidates:
@@ -237,6 +236,9 @@ class SyncWorker(QObject):
                 continue
             entry = self.state.setdefault(memo_id, {})
             if entry.get("hash") == file_hash:
+                continue
+            if memo_id in self._held_ids:
+                self.unsent_ids.add(memo_id)
                 continue
             if self.sm.drive_api.upload_file(f"{memo_id}.json", shared_part(memo_data)):
                 entry["hash"] = file_hash
@@ -283,6 +285,7 @@ class SyncWorker(QObject):
     def _pull(self, files: Optional[List[Dict[str, Any]]]) -> int:
         """원격 목록의 수정시각이 지난번과 달라진 파일만 받아, 로컬보다 최신이면 반영합니다."""
         pulled_ids: List[str] = []
+        new_ids: List[str] = []
         kept_copies = 0
         if files is None:
             # 목록 조회 실패: 받을 것도, 삭제로 판단할 것도 없음
@@ -317,6 +320,10 @@ class SyncWorker(QObject):
                 entry = self.state.setdefault(memo_id, {})
                 # 비교와 교체 사이에 UI 저장이 끼어들지 않도록 한 구간으로 묶습니다.
                 with MEMO_IO_LOCK:
+                    if self.sm.is_being_edited(memo_id):
+                        self.unsent_ids.add(memo_id)
+                        self._held_ids.add(memo_id)
+                        continue
                     local = self._read_local(local_file) if local_file.exists() else None
 
                     if local:
@@ -353,9 +360,14 @@ class SyncWorker(QObject):
                 if remote_marker is not None:
                     entry["remote"] = remote_marker
                 pulled_ids.append(memo_id)
+                if local:
+                    # 열려 있는 창은 나머지를 다 받기 전에 바로 새 내용으로 바꿉니다. (그사이 옛 내용이 저장되지 않게)
+                    self.pulled.emit([memo_id])
+                else:
+                    new_ids.append(memo_id)
             except Exception as e:
                 self.sm.log_error(f"Pull 처리 중 에러 ({name}): {e}", e)
 
-        if pulled_ids:
-            self.pulled.emit(pulled_ids)
+        if new_ids:
+            self.pulled.emit(new_ids)
         return len(pulled_ids) + kept_copies
