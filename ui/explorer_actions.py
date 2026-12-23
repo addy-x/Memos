@@ -181,7 +181,11 @@ class ExplorerActionsMixin:
     def edit_reminder(self, memo: Dict[str, Any]) -> None:
         """메모의 알림을 걸거나 풉니다. 메모 창이 열려 있으면 그 창이 들고 있는 데이터에 반영합니다."""
         w = self.ui_manager.memo_windows.get(memo.get('id', ''))
-        target = w.memo_data if w else memo
+        # 목록이 들고 있는 메모는 그린 뒤로 낡았을 수 있으므로, 저장할 때는 지금 파일에 있는 것을 씁니다.
+        target = self.ui_manager.memo_for(memo.get('id', ''))
+        if target is None:
+            self.refresh()
+            return
         changed, reminder = ask_reminder(self, target.get('reminder'), str(target.get('title', '')))
         if not changed:
             return
@@ -235,16 +239,16 @@ class ExplorerActionsMixin:
 
         메모 창이 열려 있으면 창이 들고 있는 데이터에도 같이 반영합니다.
         (그렇지 않으면 창이 다음에 저장할 때 예전 값으로 되돌려 버립니다)
+        창이 없으면 파일을 다시 읽어 바꾼 속성만 얹습니다. 목록이 들고 있는 memo 를 그대로 저장하면,
+        목록을 그린 뒤에 고친 본문이 예전 글로 되돌아갑니다. 그사이 지워진 메모는 저장하지 않습니다.
         """
         # 수정일시(본문을 고친 시각)는 건드리지 않고, 다른 기기에 전해지도록 '속성 수정 시각'만 갱신합니다.
         changes.setdefault('meta_updated_at', datetime.datetime.now().isoformat())
         memo.update(changes)
-        w = self.ui_manager.memo_windows.get(memo.get('id', ''))
-        if w:
-            w.memo_data.update(changes)
-            self.ui_manager.sync_manager.save_memo_locally(w.memo_data)
-        else:
-            self.ui_manager.sync_manager.save_memo_locally(memo)
+        current = self.ui_manager.memo_for(memo.get('id', ''))
+        if current is not None:
+            current.update(changes)
+            self.ui_manager.sync_manager.save_memo_locally(current)
 
     def toggle_protect(self, memo: Dict[str, Any]) -> None:
         self._save_memo_meta(memo, is_protected=not memo.get('is_protected', False))

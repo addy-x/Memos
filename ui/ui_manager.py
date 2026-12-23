@@ -677,6 +677,8 @@ class UIManager:
     def open_memo_explorer(self) -> None:
         if not self.explorer_window:
             self.explorer_window = MemoExplorerWindow(self)
+        elif not self.explorer_window.isVisible():
+            self.explorer_window.refresh()           # 숨어 있는 동안 바뀐 메모를 목록에 반영
         self.explorer_window.setWindowState(self.explorer_window.windowState() & ~Qt.WindowState.WindowMinimized | Qt.WindowState.WindowActive)
         self.explorer_window.show()
         self.enforce_z_order_layering()
