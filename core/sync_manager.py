@@ -384,14 +384,19 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
                     if memo_id in seen_ids:
                         continue
 
-                    # 휴지통에 동일 ID나 파일명이 이미 존재하는 경우 (삭제 후 잔존한 껍데기 파일 자동 삭제)
-                    if entry.name in in_trash or f"{memo_id}.json" in in_trash:
-                        try:
-                            self._file_cache.pop(entry.name, None)
-                            os.unlink(entry.path)
-                        except Exception:
-                            pass
-                        continue
+                    # 휴지통에도 같은 메모가 있으면: 지운 뒤에 고쳐진 것은 되살아난 메모이므로 남기고 휴지통 쪽을 치웁니다.
+                    # 그렇지 않은 것은 지운 뒤 남은 껍데기이므로 치웁니다.
+                    trashed_name = next((n for n in (entry.name, f"{memo_id}.json") if n in in_trash), None)
+                    if trashed_name:
+                        if self._outlives_trash(m, trashed_name):
+                            self.drop_from_trash(trashed_name[:-5], m)
+                        else:
+                            try:
+                                self._file_cache.pop(entry.name, None)
+                                os.unlink(entry.path)
+                            except Exception:
+                                pass
+                            continue
 
                     seen_ids.add(memo_id)
 

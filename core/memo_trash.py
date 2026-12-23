@@ -2,6 +2,7 @@
 
 (SyncManager 에 섞어 쓰는 부분)
 """
+from core.sync_worker import _parse_dt, shared_hash, version_dt
 from utils.file_utils import MEMO_IO_LOCK, atomic_write_json
 import json
 import shutil
@@ -40,9 +41,11 @@ class MemoTrashMixin:
                     return False
                 with open(src, "r", encoding="utf-8") as f:
                     data = json.load(f)
+                data.pop('deleted_at', None)
+                # 지워진 뒤 다른 기기에서 되살려 고쳤을 수 있습니다. 동기화가 알아보고 그쪽 내용을 사본으로 남기도록 적어 둡니다.
+                data['restored_from'] = shared_hash(data)
                 # 수정시각을 갱신해 두어야 다음 동기화가 '원격에서 지워진 메모'로 보지 않고 다시 올립니다.
                 data['updated_at'] = datetime.now().isoformat()
-                data.pop('deleted_at', None)
                 atomic_write_json(dst, data)
                 self.forget_cached_file(memo_id)
                 src.unlink()
@@ -75,6 +78,31 @@ class MemoTrashMixin:
         except Exception as e:
             self.log_error(f"휴지통에서 되돌리지 못함 ({memo_id}): {e}", e)
             return False
+
+    def drop_from_trash(self, memo_id: str, alive: Dict[str, Any]) -> None:
+        """다른 기기에서 되살아난 메모(alive)의 휴지통 파일을 치웁니다. 내용이 다르면 변경 기록에 남겨 되돌릴 수 있게 합니다."""
+        path = self.trash_path / f"{memo_id}.json"
+        if not path.exists():
+            return
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                old = json.load(f)
+            if isinstance(old, dict) and (old.get("content"), old.get("title")) != (alive.get("content"), alive.get("title")):
+                self.snapshot_before_overwrite(memo_id, old, "휴지통에 있던 내용")
+        except Exception as e:
+            self.log_error(f"휴지통에 있던 내용을 기록에 남기지 못함 ({memo_id}): {e}", e)
+            return                              # 남기지 못했으면 치우지도 않습니다.
+        path.unlink()
+
+    def _outlives_trash(self, memo: Dict[str, Any], name: str) -> bool:
+        """메모 폴더와 휴지통에 함께 있는 메모(파일 이름 name)가, 휴지통으로 간 뒤에 고쳐진 것인지."""
+        try:
+            with open(self.trash_path / name, "r", encoding="utf-8") as f:
+                trashed = json.load(f)
+            deleted_at = _parse_dt(trashed.get("deleted_at", "")) if trashed.get("deleted_at") else version_dt(trashed)
+            return version_dt(memo) > deleted_at
+        except Exception:
+            return True                         # 휴지통 파일을 읽을 수 없으면 살아 있는 쪽을 지우지 않습니다.
 
     def forget_deleted(self, memo_id: str) -> None:
         """지운 메모의 암호 키와 알림을 메모리에서 뺍니다. (주 스레드에서만 부름)"""

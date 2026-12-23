@@ -115,5 +115,76 @@ class PhoneSavesMeanwhileTest(SyncSafetyCase):
         self.assertNotIn("ifUpdated", json.loads(post.call_args.kwargs["data"]))
 
 
+class RestoredElsewhereTest(SyncSafetyCase):
+    """지운 메모를 다른 PC에서 되살린 경우."""
+
+    def _deleted_there_then_restored_there(self) -> None:
+        self.synced()
+        self.drive.files.pop(self.NAME)
+        self._sync()                                                    # 이 PC에서도 휴지통으로
+        self.assertTrue((self.sm.trash_path / self.NAME).exists())
+        self.edit_there("되살린 뒤 고친 글", "2026-03-01T00:00:00")
+
+    def test_restored_memo_shows_up_here(self) -> None:
+        self._deleted_there_then_restored_there()
+        self._sync()
+        self.assertEqual(self._contents(), ["되살린 뒤 고친 글"])
+        self.assertEqual(self._contents(), ["되살린 뒤 고친 글"])          # 다시 읽어도 그대로
+        self.assertFalse((self.sm.trash_path / self.NAME).exists())
+        self.assertEqual([e["text"] for e in self.sm.list_history(self.MEMO)], ["처음 글"])     # 휴지통에 있던 글은 기록으로
+        self._sync()
+        self.assertIn(self.NAME, self.drive.files)
+
+    def test_restored_by_a_pc_whose_clock_is_behind(self) -> None:
+        self._deleted_there_then_restored_there()
+        self.edit_there("시계가 늦은 PC", "2020-01-01T00:00:00")
+        self._sync()
+        self.assertEqual(self._contents(), ["시계가 늦은 PC"])
+
+    def test_restoring_the_old_one_here_keeps_the_newer_text(self) -> None:
+        self._deleted_there_then_restored_there()
+        self.assertTrue(self.sm.restore_memo_locally(self.MEMO))         # 아직 동기화하지 않은 채 옛것을 복원
+        self._sync()
+        self._sync()
+        self.assertEqual(self.remote_contents(), sorted(["되살린 뒤 고친 글", "처음 글"]))
+        self.assertEqual(self._contents(), sorted(["되살린 뒤 고친 글", "처음 글"]))
+        self.assertNotIn("restored_from", self.remote())
+
+    def test_restoring_here_without_changes_elsewhere_makes_no_copy(self) -> None:
+        self.synced()
+        self.sm.delete_memo_locally(self.MEMO)
+        self.sm.add_pending_deletes([self.MEMO])
+        self._sync()
+        self.assertTrue(self.sm.restore_memo_locally(self.MEMO))
+        self._sync()
+        self._sync()
+        self.assertEqual(self.remote_contents(), ["처음 글"])
+
+    def test_deleted_here_but_not_yet_on_the_drive_stays_deleted(self) -> None:
+        self.synced()
+        self.sm.delete_memo_locally(self.MEMO)
+        self.sm.add_pending_deletes([self.MEMO])
+        self.edit_there("지우기 전에 폰에서 고친 글", "2026-03-01T00:00:00")
+        with mock.patch.object(self.drive, "delete_file", lambda name: False):
+            self._sync()
+        self.assertEqual(self._contents(), [])
+        self.assertTrue((self.sm.trash_path / self.NAME).exists())
+
+    def test_leftover_file_of_a_deleted_memo_is_still_cleaned_up(self) -> None:
+        self.synced()
+        shell = (self.memo_dir / self.NAME).read_text(encoding="utf-8")
+        self.sm.delete_memo_locally(self.MEMO)
+        (self.memo_dir / self.NAME).write_text(shell, encoding="utf-8")   # 지운 뒤 늦게 저장된 껍데기
+        self.assertEqual(self._contents(), [])
+        self.assertFalse((self.memo_dir / self.NAME).exists())
+
+    def test_memo_edited_after_it_was_trashed_is_kept(self) -> None:
+        self.synced()
+        self.sm.delete_memo_locally(self.MEMO)
+        (self.memo_dir / self.NAME).write_text(
+            json.dumps(self._memo(self.MEMO, "나중 글", "2099-01-01T00:00:00")), encoding="utf-8")
+        self.assertEqual(self._contents(), ["나중 글"])
+
+
 if __name__ == "__main__":
     unittest.main()

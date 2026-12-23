@@ -11,7 +11,9 @@ from core import shared_settings
 # 이 PC에서만 의미가 있는 값. 드라이브에 올리지 않고, 내려받을 때도 이 PC의 값을 그대로 둡니다.
 # (창을 옮기거나 접는 것만으로 업로드가 일어나거나, 다른 PC의 창 배치를 덮어쓰는 일을 막습니다)
 # 알림(reminder)도 여기에 듭니다: 알림은 건 PC에서만 울리며, 걸거나 미루거나 울려서 넘어가도 동기화가 일어나지 않습니다.
-DEVICE_ONLY_KEYS = frozenset({"position_x", "position_y", "width", "height", "is_visible", "is_rolled_up", "reminder"})
+# restored_from 은 휴지통에서 되살린 메모가 지워지기 전에 어떤 내용이었는지의 해시입니다. (아래 _pull 에서 씀)
+DEVICE_ONLY_KEYS = frozenset({"position_x", "position_y", "width", "height", "is_visible", "is_rolled_up", "reminder",
+                              "restored_from"})
 DEVICE_ONLY_PREFIXES = ("rolled_", "unrolled_")
 # sync_state.json 형식 버전. 2: 해시를 '공유 부분'만으로 계산
 STATE_VERSION = 2
@@ -345,6 +347,10 @@ class SyncWorker(QObject):
                         self.unsent_ids.add(memo_id)
                         self._held_ids.add(memo_id)
                         continue
+                    if memo_id in self.sm.get_pending_deletes():
+                        continue                # 목록을 훑는 사이에 이 PC에서 지운 메모
+                    # 이 PC의 휴지통에 있지만 드라이브에는 살아 있으면, 다른 기기에서 되살리거나 고친 것입니다.
+                    self.sm.drop_from_trash(memo_id, data_json)
                     local = self._read_local(local_file) if local_file.exists() else None
 
                     if local:
@@ -359,7 +365,8 @@ class SyncWorker(QObject):
                                 entry["hash"] = local_hash
                             # 마지막 동기화 뒤로 양쪽에서 모두 고쳤고 이 PC의 것이 더 나중인 경우:
                             # 곧 이 PC의 내용이 올라가 드라이브의 것을 덮으므로, 드라이브의 것을 사본으로 남깁니다.
-                            synced, remote_hash = entry.get("hash"), shared_hash(data_json)
+                            # 휴지통에서 되살린 메모는 동기화 기록이 지워져 있으므로, 지워지기 전의 내용과 견줍니다.
+                            synced, remote_hash = entry.get("hash") or local_memo.get("restored_from"), shared_hash(data_json)
                             if (synced and local_hash != synced and remote_hash != synced
                                     and entry.get("kept") != remote_hash
                                     and not self._same_content(local_memo, data_json)):
