@@ -276,10 +276,11 @@ class SyncWorker(QObject):
         listed = next((f for f in files if f.get("name") == name), None)
         entry = self.state.setdefault("_settings", {})
         local_stamp = str(self.sm.settings.get(shared_settings.STAMP_KEY, ""))
+        never_synced = bool(self.sm.settings.get(shared_settings.NEW_PC_KEY))
 
         if listed is not None:
             marker = listed.get("updated")
-            if marker is None or entry.get("remote") != marker:
+            if marker is None or entry.get("remote") != marker or never_synced:
                 remote = self.sm.drive_api.download_file(name)
                 if not isinstance(remote, dict):
                     return                      # 받지 못함: 다음 주기에 다시
@@ -287,7 +288,7 @@ class SyncWorker(QObject):
                 # 내용이 깨진 파일은 없는 것으로 보고, 아래에서 이 PC의 설정으로 다시 올립니다.
                 remote_stamp = str(remote.get("updated_at", "")) if shared_settings.from_remote(remote) else ""
                 entry["seen"] = remote_stamp
-                if remote_stamp > local_stamp:
+                if remote_stamp > local_stamp or (never_synced and remote_stamp):
                     self.settings_pulled.emit(remote)
                     return
             # 드라이브의 것이 이 PC 것과 같거나 더 최신이면 올릴 필요 없음
@@ -299,6 +300,7 @@ class SyncWorker(QObject):
         payload = {"updated_at": local_stamp, "settings": shared_settings.shared_subset(self.sm.settings)}
         if self._upload(name, payload):
             entry["seen"] = local_stamp
+            self.sm.settings.pop(shared_settings.NEW_PC_KEY, None)      # 이제 드라이브의 설정은 이 PC가 올린 것
             entry.pop("remote", None)           # 올린 뒤 원격 수정시각이 바뀌므로 다음에 한 번 다시 확인
 
     def _pull(self, files: Optional[List[Dict[str, Any]]]) -> int:

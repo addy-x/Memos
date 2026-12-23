@@ -15,6 +15,9 @@ from typing import Any, Dict
 SETTINGS_FILE = "_settings.json"
 # 공유 설정을 마지막으로 바꾼 시각을 적어 두는 설정 키
 STAMP_KEY = "settings_updated_at"
+# 이 PC가 드라이브의 공유 설정과 아직 한 번도 맞춘 적이 없으면 True. (설정 파일 없이 처음 켠 새 PC에서만 생김)
+# 새 PC의 설정은 기본값이거나 처음 켤 때 저절로 바뀐 값이라, 시각이 더 나중이어도 다른 기기의 설정을 이기지 못합니다.
+NEW_PC_KEY = "settings_never_synced"
 
 SHARED_KEYS = frozenset({
     # 화면

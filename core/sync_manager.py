@@ -138,7 +138,10 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
         self.pending_deletes_path = self.base_path / "pending_deletes.json"
         self.error_log_path = self.base_path / "error.log"
 
+        is_new_pc = not self.settings_path.exists()
         self.settings = self.load_settings()
+        if is_new_pc:
+            self.settings[shared_settings.NEW_PC_KEY] = True
         # 공유 설정(여러 기기가 함께 쓰는 설정)을 마지막으로 바꾼 시각. 처음이면 설정 파일의 수정 시각으로 둡니다.
         if not self.settings.get(shared_settings.STAMP_KEY):
             try:
@@ -662,6 +665,7 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
             # 이 버전에 새로 생긴 단축키가 받은 쪽에 없더라도 사라지지 않게 기본값 위에 얹습니다.
             incoming["shortcuts"] = {**DEFAULT_SHORTCUTS, **incoming["shortcuts"]}
             self.settings["shortcuts"] = {}
+        self.settings.pop(shared_settings.NEW_PC_KEY, None)
         self.save_settings({**incoming, shared_settings.STAMP_KEY: stamp}, stamp_shared=False)
         if self.ui_manager and hasattr(self.ui_manager, "apply_settings_to_windows"):
             self.ui_manager.apply_settings_to_windows(reload_settings_window=True)
