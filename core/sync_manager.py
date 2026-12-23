@@ -1,6 +1,6 @@
 from utils.text_utils import clean_plain_text
 from utils.file_utils import MEMO_IO_LOCK, atomic_write_json, is_safe_memo_id
-from core.sync_worker import SYNC_CHANGED, SYNC_NOT_DONE, SYNC_OFFLINE, SYNC_UNCHANGED, SyncWorker, shared_hash
+from core.sync_worker import SYNC_CHANGED, SYNC_NOT_DONE, SYNC_OFFLINE, SYNC_UNCHANGED, REFORMATTED_KEY, SyncWorker, shared_hash
 from core.defaults import DEFAULT_SHORTCUTS
 from core.folders import DEFAULT_FOLDERS
 from core import shared_settings
@@ -22,6 +22,7 @@ from core.memo_password import MemoPasswordMixin
 from core.memo_history import MemoHistoryMixin
 from core.memo_trash import MemoTrashMixin
 from core.memo_index import MemoIndexMixin
+from core.memo_upgrade import MemoUpgradeMixin
 import threading
 import time
 
@@ -63,7 +64,7 @@ def set_auto_start(enable: bool, key_path: str = AUTO_START_KEY_PATH, app_name: 
     return is_auto_start_enabled(key_path, app_name) == enable
 
 
-class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndexMixin, QObject):
+class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndexMixin, MemoUpgradeMixin, QObject):
     # 동기화할 변경이 생겼음을 알립니다. (저장이 다른 스레드에서 일어나도 타이머는 주 스레드에서 걸리도록 신호로 전달)
     _changes_pending = pyqtSignal()
     # 읽어 둔 메모 파일이 달라져 색인을 다시 써야 함을 알립니다. (동기화 스레드에서도 보내므로 신호로 전달)
@@ -187,6 +188,7 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
         self._changes_pending.connect(self._arm_push_timer)
         # 잠금 해제된 암호 메모의 (키, 솔트). 메모리에만 두며 다시 잠그면 지웁니다.
         self._memo_keys: Dict[str, Tuple[bytes, bytes]] = {}
+        self.just_upgraded: str = ""                # 방금 암호로 열면서 새 방식으로 바꾼 메모 id (화면에서 알리고 비움)
         self.active_threads: List[QThread] = []
 
         cp = self.settings.get("local_memo_path")
@@ -203,6 +205,9 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
         self._apply_access_token()
         self.sync_timer = QTimer()
         self.setup_timer()
+
+        # 예전 암호 방식의 메모를 새 방식으로 바꿉니다. 첫 동기화보다 먼저, 새 버전을 처음 켤 때 한 번만 합니다.
+        self.upgrade_old_memos()
 
         QTimer.singleShot(3000, self._startup_sync)
 
@@ -481,7 +486,11 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
                         except Exception as e:
                             self.log_error(f"구버전 레거시 메모 파일 정리 실패 ({entry.name}): {e}", e)
                     if needs_rewrite:
-                        self.save_memo_locally(m)
+                        # 예전 방식의 파일: 원본을 남기고 바꿉니다. (처음 켤 때 다 바꾸지만, 예전 버전을 쓰는 PC에서 또 올 수 있음)
+                        if self.upgrade_memo_file(self.local_path / f"{memo_id}.json"):
+                            m[REFORMATTED_KEY] = (self.read_memo_file(memo_id) or {}).get(REFORMATTED_KEY)
+                        if 'is_locked' in m:
+                            m['is_locked'] = False
             except Exception as e:
                 self.log_error(f"로컬 메모 파일 읽기 에러 ({entry.name}): {e}", e)
 

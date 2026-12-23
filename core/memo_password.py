@@ -38,6 +38,7 @@ class MemoPasswordMixin:
             return False
         # 암호를 걸기 전의 평문(방금 남긴 것 포함)과 예전 암호로 잠긴 기록을 새 암호로 잠급니다.
         self._seal_history(memo_id, previous[0] if previous else None)
+        self.drop_upgrade_backup(memo_id)
         # 로컬 색인에도 걸기 전의 내용이 들어 있으므로, 미루지 않고 지금 다시 씁니다.
         self.save_index_now()
         return True
@@ -53,6 +54,9 @@ class MemoPasswordMixin:
         except ValueError:
             return None
         self._memo_keys[memo_id] = (key, self.crypto.payload_salt(payload))
+        if self.crypto.needs_upgrade(payload) and self._upgrade_unlocked_memo(memo_id, payload, plain, password):
+            self.just_upgraded = memo_id
+        self._upgrade_history(memo_id, password)
         # 예전 버전이 남긴 평문 기록이나, 다른 기기가 암호를 걸기 전에 이 PC에 남은 평문 기록을 이때 잠급니다.
         self._seal_history(memo_id)
         return plain
@@ -154,7 +158,10 @@ class MemoPasswordMixin:
                 m['_unreadable'] = True
                 return False
         if isinstance(raw_content, dict):
-            m['content'] = str(raw_content.get("content", ""))
-            return True
+            plain = self._opened_without_password(raw_content)
+            m['content'] = plain or ""
+            if plain is None:
+                m['_unreadable'] = True
+            return plain is not None
         m['content'] = str(raw_content) if raw_content is not None else ""
         return False

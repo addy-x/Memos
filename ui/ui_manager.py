@@ -776,6 +776,13 @@ class UIManager:
             self.enforce_z_order_layering()
         if self.sync_manager.settings_notice:
             self.tray_icon.showMessage("Memos", self.sync_manager.settings_notice, QSystemTrayIcon.MessageIcon.Warning, 10000)
+        upgraded = self.sync_manager.take_upgrade_notice()
+        if upgraded:
+            QTimer.singleShot(1500, lambda: self.show_upgrade_report(upgraded))
+
+    def show_upgrade_report(self, report: str, parent: Any = None) -> None:
+        """예전 암호 방식의 메모가 어떻게 바뀌었고 무엇이 남았는지 보여 줍니다."""
+        themed_dialog.choose(parent, "예전 암호 방식의 메모", report, [("확인", True, "primary")])
 
     def show_specific_memo(self, identifier: str) -> None:
         self._show_specific_memo(identifier)

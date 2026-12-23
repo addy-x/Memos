@@ -179,7 +179,7 @@ def choose(parent: Any, title: str, text: str, options: Sequence[Tuple[str, Any,
     panel.deleteLater()
     dialog = ThemedDialog(parent, title, fit_content=True)
     panel = ChoicePanel("", text, options)
-    panel.setMinimumWidth(360)
+    panel.setFixedWidth(max(360, min(460, panel.sizeHint().width())))        # 글이 길면 옆으로 늘어나지 않고 줄을 바꿈
     dialog.body.addWidget(panel)
     result: Dict[str, Any] = {"value": None}
 

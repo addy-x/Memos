@@ -82,6 +82,11 @@ class MemoLockMixin:
         self.restart_relock_timer()
         self._refresh_explorer()
         self.text_edit.setFocus()
+        sm = self._sync_manager()
+        if sm and sm.just_upgraded == self.memo_data.get('id'):
+            sm.just_upgraded = ""
+            left = len(sm.old_format_left()["locked"])
+            self.show_toast("새 암호 방식으로 바꿨어요." + (f" 남은 메모 {left}개" if left else " 남은 메모가 없어요."))
 
     def prompt_unlock(self) -> None:
         """잠긴 메모의 암호를 묻습니다. 메모가 펼쳐져 있으면 본문 자리의 암호 칸에 커서를 두는 것으로 충분합니다."""

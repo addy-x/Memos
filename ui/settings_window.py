@@ -544,6 +544,7 @@ class SettingsWindow(GeneralTabMixin, SyncTabMixin, ThemeTabMixin, ShortcutTabMi
         finally:
             self._loading_settings = False
         self.path_input.setText(str(self.sm.local_path))
+        self.refresh_old_format_row()
         self.sync_interval_combo.setCurrentIndex(s.get("sync_interval_index", 0))
         # 설정 파일이 아니라 레지스트리의 실제 등록 상태를 보여줍니다.
         self.auto_start_cb.setChecked(is_auto_start_enabled())

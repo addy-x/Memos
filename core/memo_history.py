@@ -214,3 +214,4 @@ class MemoHistoryMixin:
             self._history_file(memo_id).unlink()
         except OSError:
             pass
+        self.drop_upgrade_backup(memo_id)

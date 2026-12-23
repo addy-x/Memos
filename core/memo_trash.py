@@ -2,7 +2,7 @@
 
 (SyncManager 에 섞어 쓰는 부분)
 """
-from core.sync_worker import _parse_dt, shared_hash, version_dt
+from core.sync_worker import _parse_dt, hash_before_reformat, shared_hash, version_dt
 from utils.file_utils import MEMO_IO_LOCK, atomic_write_json
 import json
 import shutil
@@ -43,7 +43,7 @@ class MemoTrashMixin:
                     data = json.load(f)
                 data.pop('deleted_at', None)
                 # 지워진 뒤 다른 기기에서 되살려 고쳤을 수 있습니다. 동기화가 알아보고 그쪽 내용을 사본으로 남기도록 적어 둡니다.
-                data['restored_from'] = shared_hash(data)
+                data['restored_from'] = hash_before_reformat(data, shared_hash(data))
                 # 수정시각을 갱신해 두어야 다음 동기화가 '원격에서 지워진 메모'로 보지 않고 다시 올립니다.
                 data['updated_at'] = datetime.now().isoformat()
                 atomic_write_json(dst, data)

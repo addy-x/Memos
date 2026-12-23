@@ -85,7 +85,32 @@ class GeneralTabMixin:
         relock_hint.setProperty("role", "hint")
         relock_hint.setWordWrap(True)
         g2_l.addWidget(relock_hint)
+        # 예전 암호 방식으로 남은 메모. 알릴 것이 있을 때만 보입니다. (settings_window 의 load 가 채움)
+        self.old_format_row = QWidget()
+        old_row = QHBoxLayout(self.old_format_row)
+        old_row.setContentsMargins(0, 4, 0, 0)
+        self.old_format_label = QLabel("")
+        old_row.addWidget(self.old_format_label)
+        self.btn_old_format = QPushButton("자세히 보기")
+        self.btn_old_format.setFixedHeight(32)
+        self.btn_old_format.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_old_format.clicked.connect(self.show_old_format_report)
+        old_row.addWidget(self.btn_old_format)
+        old_row.addStretch()
+        g2_l.addWidget(self.old_format_row)
         return g2
+
+    def refresh_old_format_row(self) -> None:
+        """예전 암호 방식으로 남은 메모의 수를 적습니다."""
+        report = self.sm.upgrade_report()
+        waiting = sum(len(titles) for titles in self.sm.old_format_left().values()) if report else 0
+        self.old_format_label.setText(f"예전 암호 방식으로 남은 메모: {waiting}개" if waiting else "예전 암호 방식의 메모를 모두 바꿨어요.")
+        self.old_format_row.setVisible(bool(report))
+
+    def show_old_format_report(self) -> None:
+        ui_manager = getattr(self.sm, 'ui_manager', None)
+        if ui_manager is not None:
+            ui_manager.show_upgrade_report(self.sm.upgrade_report(), self)
 
     def _build_system_group(self) -> Any:
         """자동 실행, 자동 저장, 휴지통, 새 메모의 기본 옵션."""

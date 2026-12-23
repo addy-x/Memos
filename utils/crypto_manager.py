@@ -45,6 +45,8 @@ class CryptoManager:
         pem = MASTER_PUBLIC_KEY_PEM if master_public_key_pem is None else master_public_key_pem
         self._master_public_key: Any = None
         self.master_key_id: str = ""
+        # 솔트 → 그 키를 낸 계산 횟수. 이 키로 다시 잠글 때 파일에 맞는 횟수를 적어야 다음에 같은 암호로 열립니다.
+        self._iterations: Dict[bytes, int] = {}
         if pem and pem.strip():
             try:
                 self._master_public_key = serialization.load_pem_public_key(pem.strip().encode('utf-8'))
@@ -76,6 +78,16 @@ class CryptoManager:
         return isinstance(content, dict) and bool(content.get("is_encrypted")) and content.get("version") not in MEMO_LOCK_VERSIONS
 
     @staticmethod
+    def needs_upgrade(content: Any) -> bool:
+        """메모 암호로 열리지만 지금보다 약한 방식(v3, 또는 적은 키 계산 횟수)으로 잠긴 본문인지."""
+        if not CryptoManager.is_locked_payload(content):
+            return False
+        try:
+            return content.get("version") != MEMO_LOCK_VERSIONS[-1] or int(content.get("iterations", MEMO_LOCK_ITERATIONS)) < MEMO_LOCK_ITERATIONS
+        except (TypeError, ValueError):
+            return False
+
+    @staticmethod
     def has_master_recovery(content: Any) -> bool:
         return isinstance(content, dict) and bool(content.get("enc_dek_master"))
 
@@ -90,7 +102,9 @@ class CryptoManager:
             raise ValueError("암호문의 형식이 올바르지 않습니다.") from e
         if not 1 <= iterations <= MAX_LOCK_ITERATIONS:
             raise ValueError("암호문의 형식이 올바르지 않습니다.")
-        return self.derive_key(password, self.payload_salt(payload), iterations)
+        salt = self.payload_salt(payload)
+        self._iterations[salt] = iterations
+        return self.derive_key(password, salt, iterations)
 
     def encrypt_locked(self, plain_text: str, key: bytes, salt: bytes) -> Dict[str, Any]:
         """본문을 새 DEK로 암호화하고, DEK를 암호 키(와 관리자 공개키)로 감쌉니다."""
@@ -99,7 +113,7 @@ class CryptoManager:
         payload = {
             "is_encrypted": True,
             "version": 4,
-            "iterations": MEMO_LOCK_ITERATIONS,
+            "iterations": self._iterations.get(salt, MEMO_LOCK_ITERATIONS),
             "salt": _b64(salt),
             "nonce": _b64(nonce),
             "ciphertext": _b64(AESGCM(dek).encrypt(nonce, plain_text.encode('utf-8'), None)),

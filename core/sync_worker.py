@@ -13,8 +13,10 @@ from core import shared_settings
 # 알림(reminder)도 여기에 듭니다: 알림은 건 PC에서만 울리며, 걸거나 미루거나 울려서 넘어가도 동기화가 일어나지 않습니다.
 # restored_from 은 휴지통에서 되살린 메모가 지워지기 전에 어떤 내용이었는지의 해시입니다. (아래 _pull 에서 씀)
 DEVICE_ONLY_KEYS = frozenset({"position_x", "position_y", "width", "height", "is_visible", "is_rolled_up", "reminder",
-                              "restored_from"})
+                              "restored_from", "reformatted"})
 DEVICE_ONLY_PREFIXES = ("rolled_", "unrolled_")
+# 내용은 그대로 두고 암호 방식만 바꾼 메모에 남기는 값: [바꾸기 전의 해시, 바꾼 뒤의 해시] (core/memo_upgrade.py)
+REFORMATTED_KEY = "reformatted"
 # sync_state.json 형식 버전. 2: 해시를 '공유 부분'만으로 계산
 STATE_VERSION = 2
 
@@ -37,6 +39,12 @@ def shared_hash(memo: Dict[str, Any]) -> str:
     """공유하는 부분만의 해시. 창 위치처럼 이 PC에만 속한 값이 바뀌어도 달라지지 않습니다."""
     canonical = json.dumps(shared_part(memo), ensure_ascii=False, sort_keys=True)
     return hashlib.sha1(canonical.encode("utf-8")).hexdigest()
+
+
+def hash_before_reformat(memo: Dict[str, Any], file_hash: str) -> str:
+    """암호 방식만 바뀌고 그 뒤로 고치지 않은 메모면 바뀌기 전의 해시, 아니면 file_hash 그대로."""
+    marks = memo.get(REFORMATTED_KEY)
+    return str(marks[0]) if isinstance(marks, list) and len(marks) == 2 and marks[1] == file_hash else file_hash
 
 
 def version_dt(memo: Dict[str, Any]) -> datetime:
@@ -140,6 +148,10 @@ class SyncWorker(QObject):
     def _same_content(self, a: Dict[str, Any], b: Dict[str, Any]) -> bool:
         return a.get("content") == b.get("content")
 
+    def _old_format(self, memo: Dict[str, Any]) -> bool:
+        content = memo.get("content")
+        return self.sm.crypto.needs_upgrade(content) or self.sm.crypto.is_legacy_payload(content)
+
     def _keep_conflict_copy(self, local_memo: Dict[str, Any]) -> None:
         """양쪽에서 모두 수정된 메모는 밀려나는 쪽을 별도 메모로 남겨 덮어쓰기로 사라지지 않게 합니다."""
         copy_id = self.sm.keep_conflict_copy(local_memo)
@@ -212,7 +224,7 @@ class SyncWorker(QObject):
                 continue
             local_file = self.sm.local_path / f"{memo_id}.json"
             local = self._read_local(local_file) if local_file.exists() else None
-            if not local or local[1] != entry["hash"]:
+            if not local or entry["hash"] not in (local[1], hash_before_reformat(*local)):
                 # 로컬에 없거나, 마지막 동기화 이후 이 PC에서 수정됨 → 기록만 지워 새 메모로 다시 올라가게 함
                 self.state.pop(memo_id, None)
                 continue
@@ -359,7 +371,13 @@ class SyncWorker(QObject):
                         local_memo, local_hash = local
                         remote_dt = version_dt(data_json)
                         local_dt = version_dt(local_memo)
-                        if remote_dt <= local_dt:
+                        # 마지막 동기화 뒤로 이 PC에서는 고친 것이 없는지. (암호 방식만 바뀐 것은 고친 것이 아님)
+                        unchanged_here = bool(entry.get("hash")) and entry["hash"] in (local_hash, hash_before_reformat(local_memo, local_hash))
+                        # 같은 판본을 다른 기기가 먼저 새 방식으로 바꿔 올렸으면 그것을 씁니다. (서로 바꿔 올리며 사본을 만들지 않게)
+                        take_reformatted = (remote_dt == local_dt and unchanged_here and shared_hash(data_json) != entry["hash"]
+                                            and not self._old_format(data_json)
+                                            and (self._old_format(local_memo) or local_hash != entry["hash"]))
+                        if remote_dt <= local_dt and not take_reformatted:
                             if remote_marker is not None:
                                 entry["remote"] = remote_marker
                             if remote_dt == local_dt and not entry.get("hash") and self._same_content(local_memo, data_json):
@@ -376,7 +394,7 @@ class SyncWorker(QObject):
                                 entry["kept"] = remote_hash      # 올리기에 실패해 다음에 또 보더라도 사본은 한 번만
                                 kept_copies += 1
                             continue
-                        locally_changed = bool(entry.get("hash")) and entry["hash"] != local_hash
+                        locally_changed = bool(entry.get("hash")) and not unchanged_here
                         if locally_changed and not self._same_content(local_memo, data_json):
                             self._keep_conflict_copy(local_memo)
 
@@ -386,6 +404,7 @@ class SyncWorker(QObject):
                         self.sm.snapshot_before_overwrite(memo_id, local[0], "다른 기기의 내용을 받기 전")
                     # 창 위치·크기·표시 여부는 이 PC의 값을 유지합니다. 처음 받는 메모는 숨긴 채로 둡니다.
                     merged = {**shared_part(data_json), **(device_part(local[0]) if local else {"is_visible": False})}
+                    merged.pop(REFORMATTED_KEY, None)
                     entry["hash"] = self._write_local(memo_id, merged)
                 if remote_marker is not None:
                     entry["remote"] = remote_marker
