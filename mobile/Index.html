@@ -891,6 +891,7 @@ async function newFolderFromDrawer() {
  *   textEdited   : 본문 글자를 고쳤는지 (고치지 않았으면 서식 문서를 그대로 둠)
  *   contentDirty : 본문을 다시 써야 하는지 (글자 수정 또는 암호 걸기/풀기)
  *   dirty        : 저장할 것이 있는지
+ *   saving       : 저장하는 중이면 그 저장(Promise), 아니면 null
  */
 async function openMemo(name) {
   if (cache[name] && cache[name].partial) {
@@ -1247,32 +1248,56 @@ function markDirty(textEdited) {
   refreshEditBar();
 }
 
-/** 저장합니다. 저장했거나 저장할 것이 없으면 true, 사용자가 취소했거나 실패하면 false. */
-async function saveEditing(force) {
+/**
+ * 저장합니다. 저장했거나 저장할 것이 없으면 true, 사용자가 취소했거나 실패하면 false.
+ * 이미 저장하는 중이면 그것이 끝나기를 기다렸다가, 그동안 더 고친 것을 이어서 저장합니다.
+ */
+async function saveEditing() {
   const state = editing;
-  if (!state || state.readOnly || !state.dirty) return true;
-  if (state.saving) return false;
-  state.saving = true;
+  if (!state || state.readOnly) return true;
+  if (state.saving) {
+    await state.saving;
+    return editing === state ? saveEditing() : true;
+  }
+  if (!state.dirty) return true;
+  state.saving = (async () => {
+    await null;                                  // 아래의 saving 표시가 먼저 붙은 뒤에 시작
+    try { return await sendEdits(state, false); } finally { state.saving = null; refreshEditBar(); }
+  })();
   refreshEditBar();
+  return state.saving;
+}
+
+/** 지금까지 고친 것을 보냅니다. 답을 기다리는 동안 더 고친 것은 '저장 안 됨'으로 남겨 둡니다. */
+async function sendEdits(state, force) {
+  // 표시를 먼저 내려 둡니다. 보내는 동안 또 고치면 다시 올라가고, 보내지 못하면 아래에서 되돌립니다.
+  const sending = {textEdited: state.textEdited, contentDirty: state.contentDirty};
+  const before = Object.assign({}, state.memo);
+  const plain = state.textEdited ? $("body").value : state.contentPlain;
+  state.dirty = state.textEdited = state.contentDirty = false;
+  const putBack = () => {
+    state.dirty = true;
+    state.textEdited = state.textEdited || sending.textEdited;
+    state.contentDirty = state.contentDirty || sending.contentDirty;
+  };
   try {
     const memo = Object.assign({}, state.memo);
     memo.title = $("title").value.trim() || "제목 없음";
-    if (state.contentDirty) {
-      const plain = state.textEdited ? $("body").value : state.contentPlain;
+    if (sending.contentDirty) {
       memo.content = state.lockCtx ? await sealBody(state.lockCtx, plain) : plain;
       memo.is_locked = !!state.lockCtx;
     }
     // 수정일시는 본문·제목을 고쳤을 때만 바꿉니다. 폴더·즐겨찾기·색처럼 속성만 바꾼 경우에는
     // 다른 기기에 전해지도록 '속성 수정 시각'만 갱신합니다. (PC 앱과 같은 규칙)
     const titleChanged = memo.title !== String(state.memo.title || "");
-    if (state.isNew || state.contentDirty || titleChanged) memo.updated_at = nowIso();
+    if (state.isNew || sending.contentDirty || titleChanged) memo.updated_at = nowIso();
     else memo.meta_updated_at = nowIso();
     const req = {name: state.name, content: JSON.stringify(memo, null, 2)};
     if (!state.isNew && !force) req.ifUpdated = state.updated;
     const res = await api("save", req);
 
     if (res.conflict) {
-      state.saving = false;
+      putBack();
       const pick = await sheet({
         title: "다른 기기에서 수정된 메모입니다",
         message: "이 메모를 연 뒤에 다른 기기에서 내용이 바뀌었습니다.",
@@ -1282,40 +1307,42 @@ async function saveEditing(force) {
           {label: "취소", value: null},
         ],
       });
-      if (pick.value === "force") return saveEditing(true);
+      if (pick.value === "force") return sendEdits(state, true);
       if (pick.value === "copy") {
         const id = newId();
         state.memo = Object.assign({}, state.memo, {id});
         state.name = id + ".json";
         state.isNew = true;
         $("title").value = ($("title").value.trim() || "제목 없음") + " (충돌 사본)";
-        return saveEditing(true);
+        return sendEdits(state, true);
       }
-      refreshEditBar();
       return false;
     }
 
-    if (state.contentDirty) state.contentPlain = state.textEdited ? $("body").value : state.contentPlain;
-    state.memo = memo;
+    if (sending.contentDirty) state.contentPlain = plain;
+    // 보내는 동안 바꾼 속성(즐겨찾기·폴더·색)은 그대로 두고, 나머지를 저장한 내용으로 맞춥니다.
+    const merged = Object.assign({}, memo);
+    for (const key of Object.keys(state.memo)) if (state.memo[key] !== before[key]) merged[key] = state.memo[key];
+    state.memo = merged;
     state.updated = res.updated;
     state.isNew = false;
-    state.dirty = state.textEdited = state.contentDirty = false;
     cache[state.name] = {updated: res.updated, memo: JSON.parse(JSON.stringify(memo))};
     persistCache();
     return true;
   } catch (e) {
+    putBack();
     if (e instanceof AuthError) { toast("접근 암호가 맞지 않습니다."); } else { toast("저장하지 못했습니다. 연결을 확인하세요."); }
     return false;
-  } finally {
-    state.saving = false;
-    refreshEditBar();
   }
 }
 
 async function closeEditing() {
-  if (!editing) return;
-  if (!(await saveEditing())) {
-    if (!editing.dirty) return;
+  const state = editing;
+  if (!state) return;
+  let ok = await saveEditing();
+  while (ok && editing === state && state.dirty) ok = await saveEditing();      // 저장하는 동안 더 친 글까지
+  if (editing !== state) return;
+  if (!ok) {
     const pick = await sheet({
       title: "저장되지 않았습니다", message: "저장하지 않고 나가면 고친 내용이 사라집니다.",
       actions: [{label: "계속 편집", value: null, kind: "primary"}, {label: "저장하지 않고 나가기", value: "leave", kind: "danger"}],
@@ -1360,6 +1387,7 @@ async function deleteEditing() {
   });
   if (pick.value !== "del") return;
   try {
+    if (state.saving) await state.saving;          // 저장이 뒤늦게 끝나 지운 메모가 되살아나지 않게
     if (!state.isNew) await api("remove", {name: state.name});
     delete cache[state.name];
     persistCache();

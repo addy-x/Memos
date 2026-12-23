@@ -193,5 +193,59 @@ const plain = (x) => JSON.parse(JSON.stringify(x));
   assert.deepStrictEqual(plain(get("fileIds")), {});
   oldScript = false;
 
+  // 9. 저장하는 동안 더 친 글은 '저장됨'이 되지 않고, 다음 저장 때 함께 올라간다.
+  vm.runInContext("cache = {}; fileIds = {};", page);
+  await get("sync")(false);
+  await idle();
+  const body = nodes.body, saved = (name) => JSON.parse(main.files.find((f) => f.name === name).content);
+  const quickFetch = page.fetch;
+  /** 저장 요청의 답이 오기 전에 doMeanwhile 을 합니다. (한 번만) */
+  const during = (doMeanwhile, fail) => {
+    page.fetch = async (url, init) => {
+      page.fetch = quickFetch;
+      if (fail) { doMeanwhile(); throw new Error("끊김"); }
+      const res = await quickFetch(url, init);
+      doMeanwhile();
+      return res;
+    };
+  };
+  const type = (text) => { body.value = text; get("markDirty")(true); };
+  await get("openMemo")("m1.json");
+  type("첫 줄");
+  during(() => { type("첫 줄\n저장 중에 친 줄"); get("editing").memo.is_favorite = true; });
+  await get("saveEditing")();
+  assert.strictEqual(saved("m1.json").content, "첫 줄");
+  assert.strictEqual(get("editing.dirty"), true);
+  assert.strictEqual(get("editing.memo.is_favorite"), true);        // 저장 중에 바꾼 속성도 남아 있음
+  assert.strictEqual(await get("saveEditing")(), true);
+  assert.strictEqual(saved("m1.json").content, "첫 줄\n저장 중에 친 줄");
+  assert.strictEqual(saved("m1.json").is_favorite, true);
+  assert.strictEqual(get("editing.dirty"), false);
+
+  // 9-1. 저장하는 중에 목록으로 나가도, 그동안 친 글까지 저장한 뒤에 나간다.
+  type("가");
+  during(() => type("가나"));
+  await get("closeEditing")();
+  assert.strictEqual(get("editing"), null);
+  assert.strictEqual(saved("m1.json").content, "가나");
+
+  // 9-2. 저장에 실패하면 무엇이 안 저장됐는지 잊지 않는다. (저장 중에 더 치지 않았어도)
+  await get("openMemo")("m1.json");
+  type("실패할 글");
+  during(() => {}, true);
+  assert.strictEqual(await get("saveEditing")(), false);
+  assert.strictEqual(get("editing.dirty"), true);
+  assert.strictEqual(await get("saveEditing")(), true);
+  assert.strictEqual(saved("m1.json").content, "실패할 글");
+
+  // 9-3. 저장이 끝나기 전에 또 저장을 부르면(화면을 끌 때 등) 앞의 것을 기다렸다가 남은 글을 저장한다.
+  type("하나");
+  let second = null;
+  during(() => { type("하나 둘"); second = get("saveEditing")(); });
+  await get("saveEditing")();
+  assert.strictEqual(await second, true);
+  assert.strictEqual(saved("m1.json").content, "하나 둘");
+  vm.runInContext("editing = null;", page);
+
   console.log("OK");
 })().catch((e) => { console.error(e); process.exit(1); });
