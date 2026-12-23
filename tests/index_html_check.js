@@ -247,5 +247,40 @@ const plain = (x) => JSON.parse(JSON.stringify(x));
   assert.strictEqual(saved("m1.json").content, "하나 둘");
   vm.runInContext("editing = null;", page);
 
+  // 10. 목록을 받는 동안 이 화면에서 저장하거나 지운 것은, 그보다 먼저 만들어진 목록으로 되돌리지 않는다.
+  const listing = (doMeanwhile) => {
+    page.fetch = async (url, init) => {
+      page.fetch = quickFetch;
+      const res = await quickFetch(url, init);
+      const answer = await res.json();                     // 서버는 이미 목록을 만들었고, 답이 오기 전에 화면에서 고침
+      await doMeanwhile();
+      return {json: async () => answer};
+    };
+  };
+  listing(async () => {
+    get("startEditing")({name: "fresh.json", memo: {id: "fresh", title: "", content: ""}, updated: 0, isNew: true, lockCtx: null,
+                         contentPlain: "", textEdited: false, contentDirty: false, dirty: false, readOnly: false});
+    nodes.title.value = "방금 만든 메모";
+    type("새 글");
+    assert.strictEqual(await get("saveEditing")(), true);
+    vm.runInContext("editing = null;", page);
+    await get("openMemo")("m2.json");
+    type("고친 글");
+    assert.strictEqual(await get("saveEditing")(), true);
+    vm.runInContext("editing = null;", page);
+    await get("api")("remove", {name: "m3.json"});
+    vm.runInContext('delete cache["m3.json"];', page);
+  });
+  await get("sync")(false);
+  assert.strictEqual(get('cache["fresh.json"] && cache["fresh.json"].memo.title'), "방금 만든 메모");
+  assert.strictEqual(get('cache["m2.json"].memo.content'), "고친 글");
+  assert.strictEqual(get('"m3.json" in cache'), false);
+  await idle();
+  main.files = main.files.filter((f) => f.name !== "fresh.json");          // 그 뒤로 다른 기기에서 지우면 목록에서 빠짐
+  await get("sync")(false);
+  await idle();
+  assert.strictEqual(get('"fresh.json" in cache'), false);
+  assert.strictEqual(get('cache["m2.json"].memo.content'), "고친 글");
+
   console.log("OK");
 })().catch((e) => { console.error(e); process.exit(1); });

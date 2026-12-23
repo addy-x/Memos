@@ -722,14 +722,17 @@ async function sync(announce) {
   syncing = true;
   $("status").textContent = "불러오는 중…";
   try {
+    // 목록을 받는 동안 이 화면에서 저장하거나 지운 메모는, 그보다 먼저 만들어진 목록에 맞추지 않습니다. (다음 동기화에서 맞춤)
+    const before = new Map(Object.keys(cache).map((name) => [name, cache[name].updated]));
     const {files, entries} = await fetchListing();
+    const touched = (name) => (cache[name] ? cache[name].updated : undefined) !== before.get(name);
     fileIds = {};
     for (const f of files) if (f.id) fileIds[f.name] = f.id;
     const remote = new Map(files.map((f) => [f.name, f.updated]));
-    for (const name of Object.keys(cache)) if (!remote.has(name)) delete cache[name];
+    for (const name of Object.keys(cache)) if (!remote.has(name) && !touched(name)) delete cache[name];
 
     // 바뀐 메모 가운데 색인에 요약이 있는 것은 그것으로 먼저 채우고, 없는 것만 지금 받습니다.
-    const stale = files.filter((f) => isMemoFile(f.name) && (!cache[f.name] || cache[f.name].updated !== f.updated));
+    const stale = files.filter((f) => isMemoFile(f.name) && !touched(f.name) && (!cache[f.name] || cache[f.name].updated !== f.updated));
     const need = [];
     for (const f of stale) {
       const entry = entries && entries[f.name];
