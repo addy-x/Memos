@@ -33,6 +33,8 @@ const INDEX_VERSION = 1;
 // 색인을 고치느라 한 번의 요청에서 쓰는 시간의 한도. (넘으면 다음 요청에서 이어서)
 // 그동안 잠금을 잡고 있으므로, 모바일 화면의 저장이 기다리다 포기하는 시간(20초)보다 넉넉히 짧게 둡니다.
 const INDEX_BUDGET_MS = 8000;
+// PC 앱의 올리기·지우기가 다른 저장이 끝나기를 기다리는 시간. (넘으면 "Busy" 로 돌려보내고, 앱이 다음 동기화에서 다시 보냄)
+const WRITE_WAIT_MS = 10000;
 const PREVIEW_CHARS = 300;          // 색인에 넣는 본문 앞부분의 길이
 
 // ── 공통 ─────────────────────────────────────────────────────────────────────
@@ -229,25 +231,38 @@ function sendReport_(data) {
 }
 
 // ── PC 앱 동기화 ─────────────────────────────────────────────────────────────
+/**
+ * PC 앱의 요청. (글자로 답함)
+ *   {action: "upload", filename, content, ifUpdated?} → "Success" 또는 "Conflict"
+ *       ifUpdated 는 앱이 목록에서 본 수정시각입니다. (0: 아직 없는 파일) 지금과 다르면 그사이 폰이나 다른 PC가
+ *       저장한 것이므로 덮지 않습니다. 이 값을 보내지 않는 예전 앱(4.0.0까지)은 전처럼 언제나 덮어씁니다.
+ *   {action: "delete", filename}                      → "Moved to Trash"
+ * 다른 저장이 끝나지 않아 처리하지 못했으면 "Busy".
+ */
 function doPost(e) {
   const data = JSON.parse(e.postData.contents);
   if (!tokenOk_(data.token)) return text_("Unauthorized");
   if (data.action === "report") return text_(sendReport_(data));
   if (!SAFE_NAME.test(String(data.filename || ""))) return text_("Bad filename");
 
-  const mainFolder = getOrCreateFolder(MAIN_FOLDER);
-  if (data.action === "upload") {
+  if (data.action !== "upload" && data.action !== "delete") return text_("Unknown action");
+  // 폰의 저장(api save)과 같은 잠금을 씁니다. 견준 뒤 쓰기 전에 다른 저장이 끼어들지 않도록.
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(WRITE_WAIT_MS)) return text_("Busy");
+  try {
+    const mainFolder = getOrCreateFolder(MAIN_FOLDER);
     const file = findFile_(mainFolder, data.filename);
+    if (data.action === "delete") {
+      if (file) file.moveTo(getOrCreateSubFolder(mainFolder, TRASH_FOLDER));
+      return text_("Moved to Trash");
+    }
+    if (typeof data.ifUpdated === "number" && (file ? file.getLastUpdated().getTime() : 0) !== data.ifUpdated) return text_("Conflict");
     if (file) file.setContent(data.content);
     else mainFolder.createFile(data.filename, data.content);
     return text_("Success");
+  } finally {
+    lock.releaseLock();
   }
-  if (data.action === "delete") {
-    const file = findFile_(mainFolder, data.filename);
-    if (file) file.moveTo(getOrCreateSubFolder(mainFolder, TRASH_FOLDER));
-    return text_("Moved to Trash");
-  }
-  return text_("Unknown action");
 }
 
 function doGet(e) {
@@ -333,9 +348,15 @@ function api(req) {
   }
 
   if (req.action === "remove") {
-    const file = findFile_(mainFolder, req.name);
-    if (file) file.moveTo(getOrCreateSubFolder(mainFolder, TRASH_FOLDER));
-    return {ok: true};
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const file = findFile_(mainFolder, req.name);
+      if (file) file.moveTo(getOrCreateSubFolder(mainFolder, TRASH_FOLDER));
+      return {ok: true};
+    } finally {
+      lock.releaseLock();
+    }
   }
 
   return {error: "action"};

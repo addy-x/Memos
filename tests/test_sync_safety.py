@@ -56,5 +56,64 @@ class FailedDownloadTest(SyncSafetyCase):
             self.assertEqual(api.download_file("a.json"), expected)
 
 
+class PhoneSavesMeanwhileTest(SyncSafetyCase):
+    """PC가 파일 목록을 받은 뒤, 올리기 직전에 폰이 저장하는 경우."""
+
+    def _phone_saves_just_before_upload(self, name: str, memo: dict) -> None:
+        def save(filename: str) -> None:
+            if filename == name:
+                self.drive.before_upload = None
+                self.drive.put(name, memo)
+        self.drive.before_upload = save
+
+    def test_phone_edit_is_not_overwritten(self) -> None:
+        self.synced()
+        self.edit_here("PC에서 고친 글", "2026-02-02T00:00:00")
+        self._phone_saves_just_before_upload(self.NAME, self._memo(self.MEMO, "폰에서 고친 글", "2026-02-01T00:00:00"))
+        worker = self._sync()
+        self.assertEqual(self.remote()["content"], "폰에서 고친 글")
+        self.assertIn(self.MEMO, worker.unsent_ids)
+        self._sync()
+        self.assertEqual(self._contents(), sorted(["PC에서 고친 글", "폰에서 고친 글"]))
+        self.assertEqual(self.remote_contents(), sorted(["PC에서 고친 글", "폰에서 고친 글"]))
+
+    def test_folder_added_on_the_phone_is_not_overwritten(self) -> None:
+        self._sync()
+        self.sm.save_settings({"app_theme": "dark"})
+        theirs = json.loads(json.dumps(self.remote("_settings.json")))
+        theirs["updated_at"] = "2099-01-01T00:00:00"
+        theirs["settings"]["folders"] = ["폰에서 만든 폴더"]
+        self._phone_saves_just_before_upload("_settings.json", theirs)
+        self._sync()
+        self.assertEqual(self.remote("_settings.json")["settings"]["folders"], ["폰에서 만든 폴더"])
+
+    def test_ordinary_uploads_still_go_through(self) -> None:
+        self.synced()
+        for i in range(2, 5):
+            self.edit_here(f"글 {i}", f"2026-02-0{i}T00:00:00")
+            self.assertEqual(self._sync().unsent_ids, set())
+            self.assertEqual(self.remote()["content"], f"글 {i}")
+
+    def test_old_script_without_times_still_gets_uploads(self) -> None:
+        listing = self.drive.list_files
+        self.drive.list_files = lambda: [{"name": f["name"]} for f in listing()]
+        self.synced()
+        self.edit_here("PC에서 고친 글", "2026-02-02T00:00:00")
+        self._sync()
+        self.assertEqual(self.remote()["content"], "PC에서 고친 글")
+
+    def test_the_expected_time_is_sent_to_the_script(self) -> None:
+        from drive_api import DriveAPI
+        api = DriveAPI()
+        api.set_web_app_url("https://example.invalid/exec")
+        for answer, ok in (("Success", True), ("Conflict", False), ("Busy", False)):
+            post = mock.Mock(return_value=mock.Mock(status_code=200, text=answer))
+            api._session = mock.Mock(post=post)
+            self.assertEqual(api.upload_file("a.json", {"id": "a"}, if_updated=123), ok)
+            self.assertEqual(json.loads(post.call_args.kwargs["data"])["ifUpdated"], 123)
+        api.upload_file("a.json", {"id": "a"})
+        self.assertNotIn("ifUpdated", json.loads(post.call_args.kwargs["data"]))
+
+
 if __name__ == "__main__":
     unittest.main()

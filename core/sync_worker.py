@@ -83,6 +83,8 @@ class SyncWorker(QObject):
         self.unsent_ids: set = set()
         # 이번에는 올리면 안 되는 메모 id. 드라이브에 이 PC가 아직 받지 못한 내용이 있어, 올리면 그것을 덮게 됩니다.
         self._held_ids: set = set()
+        # 이번에 받은 드라이브 목록. {파일 이름: 수정시각}  (같은 이름이 둘이면 어느 쪽인지 알 수 없으므로 None)
+        self._listed: Optional[Dict[str, Any]] = None
         # True 면 바뀐 것이 없을 때 화면에 알리지 않습니다. (뒤에서 도는 확인용)
         self.quiet: bool = False
 
@@ -154,6 +156,7 @@ class SyncWorker(QObject):
             self._save_state()
             self.finished.emit(False, "드라이브에 연결하지 못했습니다. 인터넷 연결, 동기화 주소, 접근 암호를 확인하세요.", SYNC_OFFLINE)
             return
+        self._note_listing(files)
         pulled = self._pull(files)
         pushed = self._push()
         self._sync_settings(files)
@@ -162,6 +165,20 @@ class SyncWorker(QObject):
             self.finished.emit(True, f"동기화 완료 (가져오기 {pulled}개 / 업로드 {pushed}개)", SYNC_CHANGED)
         else:
             self.finished.emit(True, "동기화 완료 (변경사항 없음)", SYNC_UNCHANGED)
+
+    def _note_listing(self, files: List[Dict[str, Any]]) -> None:
+        self._listed = {}
+        for f in files:
+            name = str(f.get("name", ""))
+            self._listed[name] = None if name in self._listed else f.get("updated")
+
+    def _upload(self, name: str, content: Dict[str, Any]) -> bool:
+        """드라이브의 파일이 이번 목록에서 본 그대로일 때만 올립니다.
+
+        목록을 받은 뒤 폰이나 다른 PC가 먼저 저장했으면 스크립트가 받지 않으므로, 다음 동기화에서 받아 견준 뒤 올립니다.
+        수정시각을 알려 주지 않는 예전 스크립트에는 조건 없이 올립니다. (목록에 없던 파일은 0: 아직 없어야 함)
+        """
+        return self.sm.drive_api.upload_file(name, content, if_updated=None if self._listed is None else self._listed.get(name, 0))
 
     def _check_available(self) -> bool:
         if not self.sm.drive_api.is_available():
@@ -240,7 +257,7 @@ class SyncWorker(QObject):
             if memo_id in self._held_ids:
                 self.unsent_ids.add(memo_id)
                 continue
-            if self.sm.drive_api.upload_file(f"{memo_id}.json", shared_part(memo_data)):
+            if self._upload(f"{memo_id}.json", shared_part(memo_data)):
                 entry["hash"] = file_hash
                 # 업로드로 원격 수정시각이 바뀌었으므로 다음 pull에서 한 번 다시 확인합니다.
                 entry.pop("remote", None)
@@ -278,7 +295,7 @@ class SyncWorker(QObject):
         if not local_stamp:
             return
         payload = {"updated_at": local_stamp, "settings": shared_settings.shared_subset(self.sm.settings)}
-        if self.sm.drive_api.upload_file(name, payload):
+        if self._upload(name, payload):
             entry["seen"] = local_stamp
             entry.pop("remote", None)           # 올린 뒤 원격 수정시각이 바뀌므로 다음에 한 번 다시 확인
 

@@ -9,6 +9,7 @@ const assert = require("assert");
 let clock = 1000;
 const reads = [];            // 내용을 읽은 파일 이름 (색인이 바뀐 메모만 다시 읽는지 보려고)
 let lockFree = true;
+let locksHeld = 0;
 
 function makeFile(folder, name, content) {
   const file = {
@@ -46,7 +47,8 @@ const sandbox = {
     getFileById(id) { const f = allFiles().find((x) => x.id === id); if (!f) throw new Error("no file"); return f; },
   },
   PropertiesService: {getScriptProperties: () => ({getProperty: () => null})},
-  LockService: {getScriptLock: () => ({tryLock: () => lockFree, waitLock() {}, releaseLock() {}})},
+  LockService: {getScriptLock: () => ({
+    tryLock: () => { if (lockFree) locksHeld++; return lockFree; }, waitLock() { locksHeld++; }, releaseLock() { locksHeld--; }})},
   ContentService: {createTextOutput: (s) => ({text: s, setMimeType() { return this; }}), MimeType: {JSON: "json"}},
   CacheService: {}, MailApp: {}, Session: {}, HtmlService: {}, console,
 };
@@ -166,6 +168,29 @@ assert.deepStrictEqual(api({action: "save", name: "_index.json", content: "{}"})
 assert.deepStrictEqual(api({action: "remove", name: "_index.json"}), {error: "name"});
 assert.ok(!api({action: "list"}).files.some((f) => f.name === "_index.json"));
 assert.ok(!api({action: "index"}).files.some((f) => f.name === "_index.json"));
+
+// 8-1. PC 앱의 올리기: 앱이 본 수정시각과 다르면(그사이 폰이 저장했으면) 덮지 않고 "Conflict" 를 돌려준다.
+const post = (req) => run("doPost")({postData: {contents: JSON.stringify(req)}}).text;
+const fileOf = (name) => main.files.find((f) => f.name === name);
+const seen = fileOf("a.json").updated;
+assert.ok(api({action: "save", name: "a.json", content: memo("a", "폰에서 저장", "phone")}).ok);
+assert.strictEqual(post({action: "upload", filename: "a.json", content: "PC", ifUpdated: seen}), "Conflict");
+assert.ok(fileOf("a.json").content.includes("폰에서 저장"));
+assert.strictEqual(post({action: "upload", filename: "a.json", content: memo("a", "PC", "pc"), ifUpdated: fileOf("a.json").updated}), "Success");
+assert.ok(fileOf("a.json").content.includes("PC"));
+assert.strictEqual(post({action: "upload", filename: "new1.json", content: "{}", ifUpdated: 0}), "Success");      // 0: 아직 없어야 함
+assert.strictEqual(post({action: "upload", filename: "new1.json", content: "{!}", ifUpdated: 0}), "Conflict");
+assert.strictEqual(post({action: "upload", filename: "gone.json", content: "{}", ifUpdated: 5}), "Conflict");      // 그사이 지워진 메모
+assert.strictEqual(post({action: "upload", filename: "a.json", content: memo("a", "예전 앱", "old")}), "Success");  // 시각을 안 보내는 예전 앱
+//      쓰는 일은 한 번에 하나씩만. 다른 요청이 쓰는 중이면 "Busy" 로 돌려보내고, 잡은 잠금은 꼭 놓는다.
+lockFree = false;
+assert.strictEqual(post({action: "upload", filename: "a.json", content: "X"}), "Busy");
+assert.strictEqual(post({action: "delete", filename: "a.json"}), "Busy");
+assert.ok(fileOf("a.json").content.includes("예전 앱"));
+lockFree = true;
+assert.strictEqual(post({action: "delete", filename: "new1.json"}), "Moved to Trash");
+assert.ok(!fileOf("new1.json"));
+assert.strictEqual(locksHeld, 0);
 
 // 9. 서식 문서(Qt)는 글자만 뽑아 앞부분과 태그를 만든다.
 const rich = '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN"><html><head><meta name="qrichtext" content="1" /><style>p { x }</style></head>'

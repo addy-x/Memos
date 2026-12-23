@@ -73,13 +73,15 @@ class DriveAPI:
             print(f"GAS List Error: {e}")
         return None
 
-    def upload_file(self, filename: str, content: Dict[str, Any]) -> bool:
+    def upload_file(self, filename: str, content: Dict[str, Any], if_updated: Optional[int] = None) -> bool:
         """
         GAS를 통해 단일 메모 파일(JSON)을 구글 드라이브로 업로드(생성/덮어쓰기)합니다.
 
         Args:
             filename (str): 업로드 대상 파일명 (예: {memo_id}.json)
             content (Dict[str, Any]): 업로드할 메모 데이터 딕셔너리
+            if_updated (Optional[int]): 드라이브 파일의 수정시각이 이 값일 때만 덮어씁니다. 0이면 아직 없는 파일일 때만.
+                None이면 조건 없이 올립니다. (이 값을 모르는 예전 스크립트는 언제나 조건 없이 덮어씁니다)
 
         Returns:
             bool: 업로드 성공 여부.
@@ -92,7 +94,10 @@ class DriveAPI:
                 "filename": filename,
                 "content": json.dumps(content, ensure_ascii=False)
             })
-            response = self._session.post(self.web_app_url, data=json.dumps(data), timeout=10)
+            if if_updated is not None:
+                data["ifUpdated"] = if_updated
+            # 스크립트가 다른 저장이 끝나기를 기다릴 수 있으므로(WRITE_WAIT_MS) 그보다 넉넉히 기다립니다.
+            response = self._session.post(self.web_app_url, data=json.dumps(data), timeout=20)
             # GAS는 스크립트 오류·권한 문제도 200 + HTML로 돌려주므로, 스크립트가 보낸 "Success" 본문까지 확인합니다.
             return response.status_code == 200 and response.text.strip().startswith("Success")
         except Exception as e:

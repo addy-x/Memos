@@ -46,6 +46,7 @@ class FakeDrive:
         self.downloads = []
         self.online = True
         self.web_app_url = "https://example.invalid/exec"
+        self.before_upload = None               # 목록을 받은 뒤 올리기 직전에 다른 기기가 끼어드는 상황을 만드는 데 씀
 
     def set_web_app_url(self, url: str) -> None:
         pass
@@ -62,8 +63,12 @@ class FakeDrive:
             return None
         return [{"name": n, "updated": u} for n, (_, u) in self.files.items()]
 
-    def upload_file(self, filename: str, content: dict) -> bool:
+    def upload_file(self, filename: str, content: dict, if_updated=None) -> bool:
         if not self.online:
+            return False
+        if self.before_upload:
+            self.before_upload(filename)
+        if if_updated is not None and if_updated != (self.files[filename][1] if filename in self.files else 0):
             return False
         # '_'로 시작하는 부속 파일(공유 설정)은 메모 업로드 기록과 따로 셉니다.
         (self.aux_uploads if filename.startswith("_") else self.uploads).append(filename)

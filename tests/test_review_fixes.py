@@ -117,7 +117,7 @@ class BothSidesEditedTest(SyncManagerTestCase):
         self.edit_remote("phone edit", "2026-02-01T00:00:00")
         self.sm.save_memo_locally(self._memo("memo-aaaa", "pc edit", "2026-03-01T00:00:00"))
         real_upload = self.drive.upload_file
-        self.drive.upload_file = lambda name, content: False
+        self.drive.upload_file = lambda name, content, if_updated=None: False
         for _ in range(3):
             worker = SyncWorker(self.sm)
             worker.run_sync()
