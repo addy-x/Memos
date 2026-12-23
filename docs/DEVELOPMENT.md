@@ -34,6 +34,7 @@
  ┃ ┣ 📜 sync_manager.py        # 설정, 메모 파일 입출력, 알림 목록, 동기화 실행
  ┃ ┣ 📜 memo_password.py       # 암호 메모 (걸기·풀기·없애기, 관리자 키로 복구)
  ┃ ┣ 📜 memo_history.py        # 이전 내용 (기록 남기기·보기·되돌리기, 암호 메모의 기록 잠그기)
+ ┃ ┣ 📜 memo_upgrade.py        # 예전 암호 방식(v2·v3)의 메모를 최신 방식으로 바꾸기 (원본 백업, 이어 하기, 알리기)
  ┃ ┣ 📜 memo_trash.py          # 휴지통 (보관·복원·비우기, 보관 기간, 드라이브 삭제 대기열)
  ┃ ┣ 📜 sync_worker.py         # 백그라운드 동기화 (증분·충돌·삭제 반영)
  ┃ ┣ 📜 shared_settings.py     # 기기끼리 함께 쓰는 설정 (드라이브의 _settings.json)
@@ -125,6 +126,7 @@
  ┣ 📂 tests                    # 자동 테스트 (주제별 파일: test_reminders, test_checklist, test_history, test_settings …)
  ┃ ┣ 📜 support.py             # UI 테스트의 공용 준비 (임시 폴더, 대화상자·자동 실행·전역 단축키 대역)
  ┃ ┣ 📜 code_gs_check.js       # Code.gs 를 가짜 드라이브 위에서 돌려 보는 검사 (node)
+ ┃ ┣ 📜 phone_unlock_check.js  # PC가 잠근 메모가 모바일 화면의 코드로 열리는지 보는 검사 (node)
  ┃ ┗ 📜 index_html_check.js    # 모바일 화면의 동기화 흐름을 Code.gs 와 맞물려 돌려 보는 검사 (node)
  ┗ 📂 icons                    # 트레이·설치 파일 아이콘(memo.ico)과 SVG 아이콘
 ```
