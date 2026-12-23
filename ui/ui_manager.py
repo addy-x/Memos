@@ -774,6 +774,8 @@ class UIManager:
                 if m.get('is_visible', True):
                     self.create_new_memo(m, show_on_create=True)
             self.enforce_z_order_layering()
+        if self.sync_manager.settings_notice:
+            self.tray_icon.showMessage("Memos", self.sync_manager.settings_notice, QSystemTrayIcon.MessageIcon.Warning, 10000)
 
     def show_specific_memo(self, identifier: str) -> None:
         self._show_specific_memo(identifier)

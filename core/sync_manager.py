@@ -23,6 +23,7 @@ from core.memo_history import MemoHistoryMixin
 from core.memo_trash import MemoTrashMixin
 from core.memo_index import MemoIndexMixin
 import threading
+import time
 
 
 AUTO_START_KEY_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -139,6 +140,10 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
         self.error_log_path = self.base_path / "error.log"
 
         is_new_pc = not self.settings_path.exists()
+        # 마지막으로 제대로 읽거나 쓴 설정의 사본. 설정 파일이 깨졌을 때 여기서 되살립니다.
+        self.settings_backup_path = self.base_path / "settings.backup.json"
+        self.settings_notice: str = ""              # 설정 파일을 읽지 못했을 때 사용자에게 알릴 말
+        self._unread_settings: bool = False         # 읽지 못한 설정 파일이 아직 그 자리에 있음 (덮어쓰기 전에 옮겨 둘 것)
         self.settings = self.load_settings()
         if is_new_pc:
             self.settings[shared_settings.NEW_PC_KEY] = True
@@ -228,18 +233,62 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
     def load_settings(self) -> Dict[str, Any]:
         defaults = copy.deepcopy(self.DEFAULT_SETTINGS)
         self.base_path.mkdir(parents=True, exist_ok=True)
-        if self.settings_path.exists():
+        if not self.settings_path.exists():
+            return defaults
+        try:
+            settings = self._read_settings_file(self.settings_path, defaults)
+        except Exception as e:
+            self.log_error("설정 파일 로드 실패", e)
+        else:
+            self._backup_settings()
+            return settings
+        # 읽지 못한 파일에는 동기화 주소와 메모 폴더가 들어 있습니다. 새로 쓰기 전에 옆에 옮겨 둡니다.
+        self._unread_settings = True
+        try:
+            settings = self._read_settings_file(self.settings_backup_path, defaults)
+            self.settings_notice = "설정 파일을 읽지 못해 마지막으로 저장된 사본으로 되살렸어요."
+            return settings
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            self.log_error("설정 사본 로드 실패", e)
+        self.settings_notice = "설정 파일을 읽지 못해 기본 설정으로 켰어요. 메모 폴더와 동기화 주소를 확인해 주세요."
+        # 기본값이 다른 기기의 설정을 덮지 않게, 처음 켠 PC처럼 드라이브의 설정을 먼저 받습니다.
+        return {**defaults, shared_settings.NEW_PC_KEY: True}
+
+    @staticmethod
+    def _read_settings_file(path: Path, defaults: Dict[str, Any]) -> Dict[str, Any]:
+        for left in (4, 3, 2, 1, 0):
             try:
-                with open(self.settings_path, "r", encoding="utf-8") as f:
+                with open(path, "r", encoding="utf-8-sig") as f:
                     loaded = json.load(f)
-                    # 처음 켤 때의 기본 디자인은 Neo 지만, 예전부터 쓰던 PC(설정 파일에 이 값이 없음)는 그동안 보던 모양을 그대로 둡니다.
-                    loaded = {"ui_style": "modern", "light_theme_mode": "white", "dark_theme_mode": "dark", **loaded}
-                    loaded_shortcuts = loaded.get("shortcuts", {})
-                    merged_shortcuts = {**defaults.get("shortcuts", {}), **loaded_shortcuts}
-                    return {**defaults, **loaded, "shortcuts": merged_shortcuts}
-            except Exception as e:
-                self.log_error("설정 파일 로드 실패", e)
-        return defaults
+                break
+            except PermissionError:                 # 백신·백업 프로그램이 잠시 잡고 있는 경우
+                if not left:
+                    raise
+                time.sleep(0.1)
+        # 처음 켤 때의 기본 디자인은 Neo 지만, 예전부터 쓰던 PC(설정 파일에 이 값이 없음)는 그동안 보던 모양을 그대로 둡니다.
+        loaded = {"ui_style": "modern", "light_theme_mode": "white", "dark_theme_mode": "dark", **loaded}
+        return {**defaults, **loaded, "shortcuts": {**defaults.get("shortcuts", {}), **loaded.get("shortcuts", {})}}
+
+    def _backup_settings(self) -> None:
+        """방금 제대로 읽거나 쓴 설정 파일을 사본으로 남깁니다."""
+        try:
+            tmp = self.settings_backup_path.with_name(self.settings_backup_path.name + ".tmp")
+            shutil.copyfile(self.settings_path, tmp)
+            os.replace(tmp, self.settings_backup_path)
+        except OSError as e:
+            self.log_error("설정 사본 저장 실패", e)
+
+    def _set_unread_settings_aside(self) -> None:
+        """읽지 못한 설정 파일을 settings.broken-<시각>.json 으로 옮깁니다. 옮기지 못하면 예외가 나서 덮어쓰지 않습니다."""
+        if self._unread_settings and self.settings_path.exists():
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            with open(self.settings_path, "rb") as f:
+                content = f.read()
+            with open(self.base_path / f"settings.broken-{stamp}.json", "wb") as f:
+                f.write(content)
+        self._unread_settings = False
 
     def save_settings(self, new_s: Dict[str, Any], stamp_shared: bool = True) -> None:
         # 넘겨받은 키만 갱신합니다. 통째로 교체하면 new_s에 없는 키(창 위치 등)가 사라집니다.
@@ -254,7 +303,9 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
                 self.settings[shared_settings.STAMP_KEY] = datetime.now().isoformat()
                 self._changes_pending.emit()
         try:
+            self._set_unread_settings_aside()
             atomic_write_json(self.settings_path, self.settings)
+            self._backup_settings()
             previous_folder = self.local_path
             self.local_path = Path(self.settings.get("local_memo_path", str(self.base_path / "memos")))
             if self.local_path != previous_folder:
