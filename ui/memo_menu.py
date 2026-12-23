@@ -6,7 +6,8 @@ from ui import ios_menu, modern_style, themed_dialog
 from core import reminders
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QMenu, QApplication, QLabel, QSlider, QWidgetAction
 from PyQt6.QtCore import Qt, QPoint
-from utils.text_utils import convert_eng_kor_smart
+from PyQt6.QtGui import QTextCursor
+from utils.text_utils import eng_kor_converter
 from utils.text_utils import clean_plain_text
 
 
@@ -184,16 +185,36 @@ class MemoMenuMixin:
         self.show_toast(f"🔤 한/영 자동 변환기: {'ON' if not cur else 'OFF'}")
 
     def convert_selected_eng_kor(self) -> None:
+        """고른 글자를 한글 ↔ 영문 자판으로 바꿔 씁니다. 서식은 그대로이고, 실행 취소(Ctrl+Z) 한 번으로 되돌아갑니다."""
+        if self.is_sealed():
+            return
         cursor = self.text_edit.textCursor()
-        if cursor.hasSelection():
-            txt = cursor.selectedText()
-            converted = convert_eng_kor_smart(txt)
-            cursor.insertText(converted)
-        else:
-            txt = self.text_edit.toPlainText()
-            converted = convert_eng_kor_smart(txt)
-            self.text_edit.setPlainText(converted)
-            self.text_edit.document().setModified(True)      # 본문을 바꾼 것이므로 '고침'으로 표시
+        if not cursor.hasSelection():
+            self.show_toast("바꿀 글자를 먼저 선택하세요", warn=True)       # 메모 전체가 한꺼번에 바뀌는 실수를 막음
+            return
+        convert = eng_kor_converter(cursor.selectedText())
+        first, last = cursor.selectionStart(), cursor.selectionEnd()
+        # 서식이 같은 글자 묶음(fragment)마다 따로 바꿔야 굵게·색 같은 서식이 남습니다.
+        pieces = []
+        block = self.text_edit.document().findBlock(first)
+        while block.isValid() and block.position() < last:
+            it = block.begin()
+            while not it.atEnd():
+                piece = it.fragment()
+                start, end = max(first, piece.position()), min(last, piece.position() + piece.length())
+                if start < end:
+                    pieces.append((start, end, piece.charFormat()))
+                it += 1
+            block = block.next()
+        cursor.beginEditBlock()
+        for start, end, char_format in reversed(pieces):                 # 뒤에서부터 바꿔야 앞의 위치가 밀리지 않음
+            cursor.setPosition(start)
+            cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+            before = cursor.selectedText()
+            after = convert(before)
+            if after != before:
+                cursor.insertText(after, char_format)
+        cursor.endEditBlock()
         self._mark_edited()
         self.show_toast("🔤 한/영 영타 변환 완료")
 

@@ -2,7 +2,7 @@ import ast
 import re
 import json
 import html
-from typing import Any, List
+from typing import Any, Callable, List
 
 # ── 한/영 키보드 매핑 ─────────────────────────────────────────────────────────
 KOR_CHO  = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ']
@@ -74,13 +74,11 @@ def kor_to_eng(text: str) -> str:
     return "".join(res)
 
 
-def convert_eng_kor_smart(text: str) -> str:
-    """한글/영문 비율을 분석하여 자동으로 변환 방향을 결정합니다."""
-    if not text:
-        return ""
+def eng_kor_converter(text: str) -> Callable[[str], str]:
+    """text 의 한글/영문 비율을 보고 고른 변환 함수. (영문이 많으면 한글로, 한글이 많으면 영문으로)"""
     kor_count = len(re.findall(r'[\uac00-\ud7a3]', text))
     eng_count = len(re.findall(r'[a-zA-Z]', text))
-    return eng_to_kor(text) if eng_count >= kor_count else kor_to_eng(text)
+    return eng_to_kor if eng_count >= kor_count else kor_to_eng
 
 
 _HASHTAG = re.compile(r'(?<!\S)#([^\s#]+)')
