@@ -177,6 +177,7 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
         self._index_touched.connect(self._arm_index_timer)
         # 앱을 켠 뒤 첫 동기화와 수동 동기화는 모든 메모를 훑습니다. (꺼져 있는 동안 바뀐 것을 놓치지 않도록)
         self._full_scan_pending: bool = True
+        self._scanning_all: bool = False            # 지금 도는 동기화가 모든 메모를 훑는 것인지
         self._current_worker: Optional[SyncWorker] = None
         self._announce_next_sync: bool = False
         self._last_sync_at: Optional[datetime] = None
@@ -677,7 +678,9 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
         # 전체를 훑을 때는 None, 아니면 바뀐 메모 id 만 넘겨 그것들만 읽고 올리게 합니다.
         self._sending_ids = set(self._dirty_ids)
         self._dirty_ids.clear()
-        worker.push_ids = None if self._full_scan_pending else set(self._sending_ids)
+        # 도는 동안 동기화 버튼을 누르면 _full_scan_pending 이 다시 켜져, 이어지는 동기화가 전체를 훑습니다.
+        self._scanning_all, self._full_scan_pending = self._full_scan_pending, False
+        worker.push_ids = None if self._scanning_all else set(self._sending_ids)
         worker.quiet = not self._announce_next_sync
         self._announce_next_sync = False
         self._current_worker = worker
@@ -693,11 +696,11 @@ class SyncManager(MemoPasswordMixin, MemoHistoryMixin, MemoTrashMixin, MemoIndex
         self._sync_running = False
         self._last_sync_at = datetime.now()
         if success:
-            self._full_scan_pending = False
             # 올리지 못한 메모는 다음에 다시 시도합니다.
             self._dirty_ids |= set(getattr(worker, "unsent_ids", set()))
         else:
             self._dirty_ids |= self._sending_ids
+            self._full_scan_pending = self._full_scan_pending or self._scanning_all
         self._sending_ids = set()
         if self._resync_requested:
             self._resync_requested = False

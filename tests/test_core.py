@@ -765,7 +765,7 @@ class ChangeDrivenSyncTest(SyncManagerTestCase):
 
     def test_cycle_bookkeeping(self) -> None:
         sm = self.sm
-        sm._full_scan_pending = True
+        sm._scanning_all, sm._full_scan_pending = True, False                # 모든 메모를 훑는 동기화가 도는 중
         sm._sending_ids = {"memo-aaaa", "memo-bbbb"}
         sm._current_worker = mock.Mock(unsent_ids={"memo-bbbb"}, quiet=True)
         sm._sync_running = True
