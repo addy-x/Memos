@@ -57,6 +57,11 @@ class UIManager:
         # 동기화 작업 스레드에서 알림 목록이 바뀌어도, 타이머는 항상 화면 스레드에서 다룹니다.
         self.sync_manager.reminders_changed.connect(self.schedule_reminders, Qt.ConnectionType.QueuedConnection)
         self.schedule_reminders()               # 이미 읽어 둔 알림이 있으면 바로 예약
+        # 앱 바깥(메모 스킬)에서 메모 파일에 건 알림도 제때 울리도록, 메모 폴더가 바뀌었는지 가끔 봅니다.
+        self._folder_stamp: Any = None
+        self._outside_timer = QTimer()
+        self._outside_timer.timeout.connect(self.look_for_outside_changes)
+        self._outside_timer.start(self.OUTSIDE_CHECK_MS)
         self.sync_manager.set_ui_manager(self)
         self.setup_tray()
         self.apply_app_icons()
@@ -318,6 +323,33 @@ class UIManager:
 
     # ── 알림 ─────────────────────────────────────────────────────────────────
     MAX_REMINDER_WAIT_MS = 60 * 60 * 1000       # PC 절전·시계 변경에 대비해 길어도 1시간마다는 다시 계산
+
+    OUTSIDE_CHECK_MS = 15 * 1000
+
+    def look_for_outside_changes(self) -> None:
+        """메모 폴더에서 파일이 새로 쓰였으면 메모를 다시 읽어 알림 목록을 맞춥니다.
+
+        평소에는 폴더의 수정시각 하나만 봅니다. 바뀌었을 때도 달라진 파일만 읽습니다. (SyncManager 의 파일 캐시)
+        """
+        try:
+            path = self.sync_manager.local_path
+            stamp = (str(path), path.stat().st_mtime_ns)
+        except OSError:
+            return
+        if stamp == self._folder_stamp:
+            return
+        self._folder_stamp = stamp
+        on_disk = {m.get('id') for m in self.sync_manager.load_local_memos()}
+        # 열려 있는 창은 자기가 든 메모로 파일을 다시 쓰므로, 창에도 알려 줘야 바깥에서 건 알림이 지워지지 않습니다.
+        for memo_id, w in list(self.memo_windows.items()):
+            reminder = self.sync_manager.reminders.get(memo_id)
+            if memo_id not in on_disk or reminders.normalize(w.memo_data.get('reminder')) == reminder:
+                continue
+            if reminder is None:
+                w.memo_data.pop('reminder', None)
+            else:
+                w.memo_data['reminder'] = dict(reminder)
+            w.refresh_reminder_badge()
 
     def schedule_reminders(self) -> None:
         """가장 가까운 알림 시각에 맞춰 타이머를 겁니다. 알림이 하나도 없으면 타이머를 끕니다."""
